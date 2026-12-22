@@ -1,0 +1,571 @@
+import { renderBuddySvg, renderHeartsRow } from '../data/buddies.js';
+import { PACKS, TIER_META } from '../data/prompts.js';
+import { FUSE_PRESETS, getBrowserRating } from '../game/engine.js';
+import { renderPufferStage } from './puffer.js';
+
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function makeInviteUrl(code) {
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.searchParams.set('room', code);
+  return url.toString();
+}
+
+export function createRoomView(container, { engine, localPlayerId, onLeave, onToast }) {
+  let renderedPhase = null;
+  let lastActionKey = null;
+  let typingDebounce = null;
+  let currentAnswerText = '';
+  let currentChatText = '';
+
+  const copyText = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast(`${label} copied!`);
+    } catch {
+      onToast(`${label}: ${text}`);
+    }
+  };
+
+  const renderChatBlock = (chat = []) => {
+    const msgs = chat.map(m => {
+      if (m.system) {
+        return `<div class="chat-msg is-system">▸ ${escapeHtml(m.text)}</div>`;
+      }
+      return `<div class="chat-msg"><span class="who">${escapeHtml(m.sender)}:</span>${escapeHtml(m.text)}</div>`;
+    }).join('');
+
+    return `
+      <div class="chat-log" id="chat-log">${msgs || '<div class="chat-msg" style="color:var(--color-drift)">say hi to the reef…</div>'}</div>
+      <div class="quick-reacts">
+        ${['GG!', 'NICE!', 'OH NO', 'RARE!'].map(r => `<button type="button" data-react="${r}">${r}</button>`).join('')}
+      </div>
+      <form class="chat-form" id="chat-form">
+        <input class="ds-input" id="chat-input" maxlength="160" placeholder="chat…" value="${escapeHtml(currentChatText)}" style="font-size:18px; padding:5px 9px;" />
+        <button class="ds-dive-btn" type="submit" style="font-size:17px; padding:5px 12px;">SEND</button>
+      </form>
+    `;
+  };
+
+  const wireChat = () => {
+    const form = container.querySelector('#chat-form');
+    const inp = container.querySelector('#chat-input');
+    const log = container.querySelector('#chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+    if (!form || !inp) return;
+
+    inp.oninput = () => { currentChatText = inp.value; };
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const val = inp.value.trim();
+      if (!val) return;
+      engine.sendChat(val);
+      currentChatText = '';
+      inp.value = '';
+    };
+    container.querySelectorAll('[data-react]').forEach(btn => {
+      btn.onclick = () => engine.sendChat(btn.dataset.react);
+    });
+  };
+
+  const renderWaitingLobby = (state) => {
+    const isHost = engine.isHost;
+    const s = state.settings;
+    const status = state.hostStatus || { state: 'connecting', detail: '' };
+    const statusLabel = status.state === 'online'
+      ? 'ROOM LIVE · ONLINE'
+      : status.state === 'local'
+        ? 'LOCAL TAB READY'
+        : status.state === 'offline'
+          ? (status.detail || 'OFFLINE')
+          : 'CONNECTING…';
+
+    const emptySlots = Math.max(0, Math.min(8, s.maxPlayers - state.players.length));
+    const packObj = PACKS.find(p => p.id === s.pack) || PACKS[0];
+    const fuseObj = FUSE_PRESETS[s.fuseMode] || FUSE_PRESETS.classic;
+    const hasBot = state.players.some(p => p.isBot);
+
+    container.innerHTML = `
+      <main class="room-shell">
+        <div class="room-topbar">
+          <div class="room-code-card">
+            <div>
+              <div class="field-label" style="margin:0;">ROOM CODE</div>
+              <div class="room-code-big">${escapeHtml(state.code)}</div>
+            </div>
+            <button class="btn-flat" id="btn-copy-code">COPY CODE</button>
+            <button class="ds-dive-btn ds-dive-btn--cyan" id="btn-copy-link" style="font-size:17px; padding:6px 12px;">COPY INVITE LINK</button>
+            <span class="status-badge status-badge--${status.state}">${escapeHtml(statusLabel)}</span>
+          </div>
+          <button class="btn-flat" id="btn-leave-room">← LEAVE</button>
+        </div>
+
+        <div class="waiting-grid">
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <section class="pf-panel">
+              <div class="pf-panel-head">
+                <h2>PLAYERS (${state.players.length}/${s.maxPlayers})</h2>
+                <span class="meta-pill ${state.privacy === 'public' ? 'meta-pill--cyan' : ''}">${state.privacy === 'public' ? 'PUBLIC' : 'PRIVATE'}</span>
+              </div>
+              <div class="seats-grid">
+                ${state.players.map(p => `
+                  <div class="seat-card ${p.id === localPlayerId ? 'seat-card--self' : ''}">
+                    ${isHost && p.id !== localPlayerId ? `<button class="seat-kick" data-kick="${p.id}" title="Remove">×</button>` : ''}
+                    ${renderBuddySvg(p.buddy, 52)}
+                    <div class="seat-name">${escapeHtml(p.name)}</div>
+                    <div class="seat-tag ${p.isHost ? 'seat-tag--host' : p.isBot ? 'seat-tag--bot' : ''}">
+                      ${p.isHost ? '★ HOST' : p.isBot ? 'BOT' : 'DIVER'}
+                    </div>
+                  </div>
+                `).join('')}
+                ${Array.from({ length: emptySlots }, () => `
+                  <div class="seat-card seat-card--empty">OPEN SEAT</div>
+                `).join('')}
+              </div>
+
+              ${isHost ? `
+                <div class="waiting-actions">
+                  <button class="btn-flat" id="btn-add-bot" ${state.players.length >= s.maxPlayers ? 'disabled' : ''}>+ ADD BOT</button>
+                  <button class="btn-flat" id="btn-rem-bot" ${hasBot ? '' : 'disabled'}>− REMOVE BOT</button>
+                  <button class="ds-begin-btn" id="btn-start-match" style="flex:1; min-width:200px;" ${state.players.length < 2 ? 'disabled' : ''}>
+                    ▼ START GAME ▼
+                  </button>
+                </div>
+              ` : `
+                <div class="pf-caption" style="margin-top:14px; font-size:18px;">
+                  Waiting for host to start the round…
+                </div>
+              `}
+            </section>
+
+            <section class="pf-panel">
+              <div class="pf-panel-head">
+                <h3>ROOM RULES</h3>
+                ${isHost ? '' : '<span class="pf-caption" style="margin:0;">host controls</span>'}
+              </div>
+              <div class="pf-settings">
+                <div class="pf-set">
+                  <div class="label">MAX SEATS</div>
+                  <div class="val-row">
+                    <button class="step-btn" id="st-seats-dn" ${isHost && s.maxPlayers > Math.max(2, state.players.length) ? '' : 'disabled'}>‹</button>
+                    <span class="val">${s.maxPlayers}</span>
+                    <button class="step-btn" id="st-seats-up" ${isHost && s.maxPlayers < 16 ? '' : 'disabled'}>›</button>
+                  </div>
+                </div>
+                <div class="pf-set">
+                  <div class="label">HEARTS</div>
+                  <div class="val-row">
+                    <button class="step-btn" id="st-hearts-dn" ${isHost && s.startingHearts > 1 ? '' : 'disabled'}>‹</button>
+                    <span class="val">${s.startingHearts}</span>
+                    <button class="step-btn" id="st-hearts-up" ${isHost && s.startingHearts < 5 ? '' : 'disabled'}>›</button>
+                  </div>
+                </div>
+                <div class="pf-set">
+                  <div class="label">FUSE</div>
+                  <div class="val-row">
+                    <button class="step-btn" id="st-fuse-dn" ${isHost ? '' : 'disabled'}>‹</button>
+                    <span class="val">${fuseObj.label}</span>
+                    <button class="step-btn" id="st-fuse-up" ${isHost ? '' : 'disabled'}>›</button>
+                  </div>
+                </div>
+                <div class="pf-set">
+                  <div class="label">PACK</div>
+                  <div class="val-row">
+                    <button class="step-btn" id="st-pack-dn" ${isHost ? '' : 'disabled'}>‹</button>
+                    <span class="val">${packObj.short}</span>
+                    <button class="step-btn" id="st-pack-up" ${isHost ? '' : 'disabled'}>›</button>
+                  </div>
+                </div>
+              </div>
+              <div class="pf-rules-row">
+                <button class="btn-flat ${s.fuzzyMode === 'lenient' ? 'btn-flat--active' : ''}" id="btn-toggle-fuzzy" ${isHost ? '' : 'disabled'}>
+                  TYPO AUTO-FIX: ${s.fuzzyMode === 'lenient' ? 'ON' : 'STRICT'}
+                </button>
+                <button class="btn-flat ${s.showTimer ? 'btn-flat--active' : ''}" id="btn-toggle-timer" ${isHost ? '' : 'disabled'}>
+                  HIDDEN FUSE: ${s.showTimer ? 'VISIBLE' : 'CLASSIC'}
+                </button>
+                <button class="btn-flat ${state.privacy === 'public' ? 'btn-flat--active' : ''}" id="btn-toggle-priv" ${isHost ? '' : 'disabled'}>
+                  ${state.privacy === 'public' ? 'PUBLIC · LISTED' : 'PRIVATE · CODE ONLY'}
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <section class="pf-panel chat-panel">
+            <div class="pf-panel-head"><h3>ROOM CHAT</h3></div>
+            ${renderChatBlock(state.chat)}
+          </section>
+        </div>
+      </main>
+    `;
+
+    container.querySelector('#btn-copy-code').onclick = () => copyText(state.code, 'Code');
+    container.querySelector('#btn-copy-link').onclick = () => copyText(makeInviteUrl(state.code), 'Invite link');
+    container.querySelector('#btn-leave-room').onclick = onLeave;
+
+    if (isHost) {
+      container.querySelector('#btn-add-bot').onclick = () => engine.addBot();
+      container.querySelector('#btn-rem-bot').onclick = () => engine.removeBot();
+      container.querySelector('#btn-start-match').onclick = () => engine.startMatch();
+
+      container.querySelectorAll('[data-kick]').forEach(btn => {
+        btn.onclick = () => engine.kickPlayer(btn.dataset.kick);
+      });
+
+      container.querySelector('#st-seats-dn').onclick = () => engine.updateSettings({ maxPlayers: s.maxPlayers - 1 });
+      container.querySelector('#st-seats-up').onclick = () => engine.updateSettings({ maxPlayers: s.maxPlayers + 1 });
+      container.querySelector('#st-hearts-dn').onclick = () => engine.updateSettings({ startingHearts: s.startingHearts - 1 });
+      container.querySelector('#st-hearts-up').onclick = () => engine.updateSettings({ startingHearts: s.startingHearts + 1 });
+
+      const fuseKeys = ['classic', 'fast', 'chill'];
+      const cycleFuse = (dir) => {
+        const i = fuseKeys.indexOf(s.fuseMode);
+        engine.updateSettings({ fuseMode: fuseKeys[(i + dir + fuseKeys.length) % fuseKeys.length] });
+      };
+      container.querySelector('#st-fuse-dn').onclick = () => cycleFuse(-1);
+      container.querySelector('#st-fuse-up').onclick = () => cycleFuse(1);
+
+      const packKeys = PACKS.map(p => p.id);
+      const cyclePack = (dir) => {
+        const i = packKeys.indexOf(s.pack);
+        engine.updateSettings({ pack: packKeys[(i + dir + packKeys.length) % packKeys.length] });
+      };
+      container.querySelector('#st-pack-dn').onclick = () => cyclePack(-1);
+      container.querySelector('#st-pack-up').onclick = () => cyclePack(1);
+
+      container.querySelector('#btn-toggle-fuzzy').onclick = () =>
+        engine.updateSettings({ fuzzyMode: s.fuzzyMode === 'lenient' ? 'strict' : 'lenient' });
+      container.querySelector('#btn-toggle-timer').onclick = () =>
+        engine.updateSettings({ showTimer: !s.showTimer });
+      container.querySelector('#btn-toggle-priv').onclick = () =>
+        engine.updateSettings({ privacy: state.privacy === 'public' ? 'private' : 'public' });
+    }
+
+    wireChat();
+  };
+
+  const computeSeatPositions = (count) => {
+    // Special case 1v1 so players sit on the left & right flanks around the pufferfish
+    if (count === 2) {
+      return [
+        { left: 17, top: 50 },
+        { left: 83, top: 50 }
+      ];
+    }
+    if (count === 1) {
+      return [{ left: 50, top: 18 }];
+    }
+    // Elliptical ring around center pufferfish (percentages inside .ring-table)
+    return Array.from({ length: count }, (_, i) => {
+      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+      const rx = count <= 4 ? 37 : 40;
+      const ry = count <= 4 ? 36 : 39;
+      return {
+        left: 50 + Math.cos(angle) * rx,
+        top: 50 + Math.sin(angle) * ry
+      };
+    });
+  };
+
+  const renderArena = (state) => {
+    const isMyTurn = state.phase === 'playing' && state.turnPlayerId === localPlayerId;
+    const activePlayer = state.players.find(p => p.id === state.turnPlayerId);
+    const positions = computeSeatPositions(state.players.length);
+
+    // Feedback line text
+    let fbClass = '';
+    let fbText = '';
+    const act = state.lastAction;
+    if (act) {
+      if (act.type === 'reject') {
+        fbClass = 'is-error';
+        fbText = `${act.name}: "${act.text}" — ${act.reason}`;
+      } else if (act.type === 'pass' || act.type === 'heart') {
+        const meta = TIER_META[act.tier] || TIER_META.plankton;
+        fbClass = act.tier === 'krillion' || act.gainedHeart ? 'is-krill' : 'is-good';
+        const extra = act.gainedHeart ? ' · +1 ♥ EXTRA HEART!' : '';
+        const corr = act.wasCorrected ? ' (auto-fixed)' : '';
+        fbText = `${act.name}: ${act.text}${corr} — ${meta.label} (+${act.points})${extra}`;
+      } else if (act.type === 'pop') {
+        fbClass = 'is-error';
+        fbText = `POP! The puffer burst on ${act.name}!`;
+      }
+    }
+
+    const packLabel = state.prompt?.pack ? state.prompt.pack.toUpperCase() : 'MINECRAFT';
+    const isPopped = state.phase === 'recap';
+
+    // Update or create full shell only when phase transitions to preserve input focus during typing!
+    const existingInput = container.querySelector('#arena-answer-input');
+    const keepShell = existingInput && (renderedPhase === 'playing' || renderedPhase === 'recap' || renderedPhase === 'countdown');
+
+    if (!keepShell) {
+      container.innerHTML = `
+        <main class="arena-shell">
+          <header class="arena-header">
+            <div class="prompt-banner">
+              <div class="prompt-meta" id="prompt-meta"></div>
+              <h1 class="prompt-text" id="prompt-text"></h1>
+            </div>
+            <button class="btn-flat" id="btn-arena-leave" style="flex-shrink:0;">← LEAVE</button>
+          </header>
+
+          <div class="arena-main">
+            <div class="arena-table-wrap">
+              <div class="ring-table" id="ring-table"></div>
+              <div id="arena-countdown"></div>
+            </div>
+            <section class="pf-panel chat-panel arena-chat-col">
+              <div class="pf-panel-head"><h3>ROOM CHAT</h3></div>
+              <div id="arena-chat-mount" style="display:flex; flex-direction:column; flex:1; min-height:0;"></div>
+            </section>
+          </div>
+
+          <div class="used-ribbon" id="used-ribbon"></div>
+
+          <div class="answer-bar">
+            <div class="answer-feedback" id="answer-feedback"></div>
+            <form class="answer-form" id="answer-form">
+              <input
+                id="arena-answer-input"
+                class="ds-input"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Wait for your turn…"
+              />
+              <button class="ds-dive-btn" type="submit" id="answer-submit">PASS</button>
+            </form>
+          </div>
+          <div id="arena-overlay-mount"></div>
+        </main>
+      `;
+
+      container.querySelector('#btn-arena-leave').onclick = onLeave;
+
+      const ansForm = container.querySelector('#answer-form');
+      const ansInput = container.querySelector('#arena-answer-input');
+      ansInput.addEventListener('input', () => {
+        currentAnswerText = ansInput.value;
+        clearTimeout(typingDebounce);
+        typingDebounce = setTimeout(() => {
+          engine.sendTyping(ansInput.value);
+        }, 70);
+      });
+      ansForm.onsubmit = (e) => {
+        e.preventDefault();
+        const val = ansInput.value.trim();
+        if (!val) return;
+        engine.submitAnswer(val);
+        currentAnswerText = '';
+        ansInput.value = '';
+        engine.sendTyping('');
+      };
+    }
+
+    // Patch dynamic elements cleanly without destroying focused input
+    container.querySelector('#prompt-meta').textContent =
+      `ROUND ${state.roundNumber || 1} · ${packLabel} · ROOM ${state.code}`;
+    container.querySelector('#prompt-text').textContent =
+      state.prompt ? state.prompt.prompt : 'GET READY…';
+
+    // Ring players + center pufferfish
+    const ringEl = container.querySelector('#ring-table');
+    const playersHtml = state.players.map((p, i) => {
+      const pos = positions[i];
+      const isAct = p.id === state.turnPlayerId && state.phase === 'playing';
+      const isSelf = p.id === localPlayerId;
+      const last = p.lastAnswer;
+      const lastHtml = last
+        ? `<div class="rp-last"><span class="txt">${escapeHtml(last.text)}</span><span class="tier-tag tier-tag--${last.tier}">${TIER_META[last.tier]?.label.split(' ')[0] || last.tier}</span></div>`
+        : `<div class="rp-last"><span class="txt">${p.eliminated ? 'SUNK' : 'WAITING…'}</span></div>`;
+      const typingHtml = isAct && p.typingText
+        ? `<div class="rp-typing">“${escapeHtml(p.typingText)}”</div>`
+        : '';
+
+      return `
+        <div class="ring-player ${isAct ? 'is-active' : ''} ${isSelf ? 'is-self' : ''} ${p.eliminated ? 'is-eliminated' : ''}"
+             style="left:${pos.left}%; top:${pos.top}%;">
+          <div class="rp-top">
+            ${renderBuddySvg(p.buddy, 34)}
+            <div class="rp-name-col">
+              <div class="rp-name">${escapeHtml(p.name)}${p.isBot ? ' · BOT' : ''}</div>
+              ${renderHeartsRow(p.hearts, Math.max(state.settings.startingHearts, p.hearts), 13)}
+            </div>
+          </div>
+          <div class="meter-track" title="Extra heart progress: ${Math.min(100, p.meter)}%">
+            <div class="meter-fill" style="width:${Math.min(100, p.meter)}%"></div>
+          </div>
+          ${typingHtml}
+          ${lastHtml}
+        </div>
+      `;
+    }).join('');
+
+    const centerHtml = `
+      <div class="ring-center">
+        ${renderPufferStage({
+          mode: state.phase === 'countdown' ? 'sleep' : 'active',
+          dangerLevel: state.fuseDangerLevel,
+          popped: isPopped,
+          size: 138
+        })}
+        ${state.settings.showTimer && state.fuseRemainingSec !== null && state.phase === 'playing'
+          ? `<div class="timer-pill">${state.fuseRemainingSec}s</div>`
+          : ''}
+        <div class="turn-badge-center">
+          ${state.phase === 'playing' && activePlayer
+            ? `HOLDING: <strong>${escapeHtml(activePlayer.id === localPlayerId ? 'YOU!' : activePlayer.name)}</strong>`
+            : state.phase === 'recap' ? 'ROUND OVER' : 'STAND BY'}
+        </div>
+      </div>
+    `;
+    ringEl.innerHTML = centerHtml + playersHtml;
+
+    // Countdown overlay
+    const cdEl = container.querySelector('#arena-countdown');
+    cdEl.innerHTML = state.phase === 'countdown'
+      ? `<div class="countdown-overlay"><div class="eyebrow">GET READY</div><div class="countdown-num">${state.countdown || 'GO!'}</div></div>`
+      : '';
+
+    // Chat (preserve chat input focus/value)
+    const chatMount = container.querySelector('#arena-chat-mount');
+    const focusedChat = document.activeElement?.id === 'chat-input';
+    if (!focusedChat) {
+      chatMount.innerHTML = renderChatBlock(state.chat);
+      wireChat();
+    } else {
+      const log = chatMount.querySelector('#chat-log');
+      if (log) {
+        log.innerHTML = state.chat.map(m => m.system
+          ? `<div class="chat-msg is-system">▸ ${escapeHtml(m.text)}</div>`
+          : `<div class="chat-msg"><span class="who">${escapeHtml(m.sender)}:</span>${escapeHtml(m.text)}</div>`).join('');
+        log.scrollTop = log.scrollHeight;
+      }
+    }
+
+    // Used answers ribbon
+    const usedEl = container.querySelector('#used-ribbon');
+    if (state.usedList.length === 0) {
+      usedEl.innerHTML = `<span class="used-label">USED (0):</span><span style="color:var(--color-drift); font-size:15px;">be the first to answer!</span>`;
+    } else {
+      usedEl.innerHTML = `<span class="used-label">USED (${state.usedList.length}):</span>` +
+        state.usedList.map(u => `<span class="used-chip" style="color:${TIER_META[u.tier]?.color || '#e8f1ff'}">${escapeHtml(u.text)}</span>`).join('');
+    }
+
+    // Answer bar state
+    const fbEl = container.querySelector('#answer-feedback');
+    fbEl.className = `answer-feedback ${fbClass}`;
+    fbEl.textContent = fbText;
+
+    const ansForm = container.querySelector('#answer-form');
+    const ansInput = container.querySelector('#arena-answer-input');
+    const ansBtn = container.querySelector('#answer-submit');
+    ansForm.classList.toggle('is-my-turn', isMyTurn);
+    ansInput.disabled = !isMyTurn;
+    ansBtn.disabled = !isMyTurn;
+    ansInput.placeholder = isMyTurn
+      ? 'Type a Minecraft answer & press Enter…'
+      : (activePlayer ? `${activePlayer.name} is holding the puffer…` : 'Waiting…');
+
+    if (isMyTurn && document.activeElement?.id !== 'chat-input') {
+      ansInput.focus();
+    }
+
+    // Shake on reject for this action
+    const actionKey = act ? `${state.roundNumber}-${act.type}-${act.playerId}-${act.text}-${state.passes}` : null;
+    if (actionKey && actionKey !== lastActionKey && act?.type === 'reject' && act.playerId === localPlayerId) {
+      ansForm.classList.remove('shake-x');
+      void ansForm.offsetWidth;
+      ansForm.classList.add('shake-x');
+    }
+    lastActionKey = actionKey;
+
+    // Recap or Victory overlays
+    const ov = container.querySelector('#arena-overlay-mount');
+    if (state.phase === 'recap' && state.recap) {
+      const r = state.recap;
+      ov.innerHTML = `
+        <div class="overlay-card" style="background:rgba(2,5,11,0.52);">
+          <div class="dialog-box" style="text-align:center;">
+            <div class="eyebrow">PUFFER EXPLODED!</div>
+            <h2 class="dialog-title">${escapeHtml(r.poppedName)} POPPED</h2>
+            <p style="font-size:20px; color:${r.poppedEliminated ? 'var(--color-lumen-pink)' : 'var(--color-foam)'}; margin:8px 0;">
+              ${r.poppedEliminated ? 'OUT OF HEARTS — SUNK!' : '−1 HEART · NEXT ROUND INCOMING…'}
+            </p>
+            <div class="recap-gem-box">
+              <div class="field-label" style="color:var(--color-tier-krillion); margin:0;">⭐ ONE IN A KRILLION</div>
+              <div style="font-size:28px; color:var(--color-tier-krillion); margin-top:4px;">
+                ${escapeHtml(r.krillion.join(' · ') || '—')}
+              </div>
+            </div>
+            <div class="field-label" style="margin:6px 0 0;">DEEP CUTS YOU COULD HAVE USED</div>
+            <div class="recap-deepcuts">
+              ${r.deepcuts.map(d => `<span class="tier-tag tier-tag--deepcut" style="font-size:17px; padding:3px 9px;">${escapeHtml(d)}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (state.phase === 'victory') {
+      const w = state.winner;
+      const sorted = [...state.players].sort((a, b) => (b.hearts - a.hearts) || (b.score - a.score));
+      const ratingNote = state.ratingDelta != null
+        ? `<div class="meta-pill meta-pill--cyan">RATING ${state.ratingDelta >= 0 ? '+' : ''}${state.ratingDelta} → ${getBrowserRating()}</div>`
+        : '';
+      ov.innerHTML = `
+        <div class="overlay-card">
+          <div class="dialog-box" style="text-align:center;">
+            <div class="eyebrow">LAST ONE FLOATING</div>
+            <h2 class="dialog-title">${w ? escapeHtml(w.name) + ' WINS!' : 'GAME OVER'}</h2>
+            <div class="victory-podium">
+              ${w ? renderBuddySvg(w.buddy, 76) : ''}
+              ${ratingNote}
+            </div>
+            <ul class="standings-list">
+              ${sorted.map((p, i) => `
+                <li>
+                  <span>#${i + 1} ${escapeHtml(p.name)}</span>
+                  <span style="color:var(--color-lumen-cyan);">${p.passes} ${p.passes === 1 ? 'pass' : 'passes'} · ${p.score} pts</span>
+                </li>
+              `).join('')}
+            </ul>
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+              ${engine.isHost ? `
+                <button class="ds-begin-btn" id="btn-play-again" style="width:auto; padding:10px 26px;">▶ PLAY AGAIN</button>
+                <button class="btn-flat" id="btn-back-waiting">ROOM SETTINGS</button>
+              ` : `<div class="pf-caption" style="font-size:18px;">Waiting for host to rematch…</div>`}
+              <button class="btn-flat" id="btn-victory-lobby">LEAVE ROOM</button>
+            </div>
+          </div>
+        </div>
+      `;
+      const pa = ov.querySelector('#btn-play-again');
+      if (pa) pa.onclick = () => engine.startMatch();
+      const bw = ov.querySelector('#btn-back-waiting');
+      if (bw) bw.onclick = () => engine.returnToLobby();
+      ov.querySelector('#btn-victory-lobby').onclick = onLeave;
+    } else {
+      ov.innerHTML = '';
+    }
+  };
+
+  return {
+    update(state) {
+      if (state.phase === 'lobby') {
+        renderWaitingLobby(state);
+      } else {
+        renderArena(state);
+      }
+      renderedPhase = state.phase;
+    },
+    destroy() {
+      clearTimeout(typingDebounce);
+    }
+  };
+}
