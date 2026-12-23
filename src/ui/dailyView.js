@@ -1,4 +1,5 @@
 import { TIER_META } from '../data/prompts.js';
+import { getSuggestions } from '../game/matcher.js';
 import {
   TIER_FLAVOR,
   getTodayKey,
@@ -10,6 +11,7 @@ import {
   getDailyHistory,
   saveDailyResult,
   buildDailyShareCard,
+  makeDailyMiss,
   scoreDailyAnswer
 } from '../game/daily.js';
 import { sfx } from '../audio/sfx.js';
@@ -65,6 +67,8 @@ export function createDailyView(container, { onBackToParty, onToast }) {
   let timer = null;
   let timeLeft = CLOCK_SEC;
   let revealKeyHandler = null;
+  let hintDebounce = null;
+  let currentSuggestions = []; // [{ canonicalId, displayName }]
   let phase = saved ? 'summary' : 'intro'; // 'intro' | 'playing' | 'reveal' | 'summary'
 
   const clearTimer = () => {
@@ -74,11 +78,47 @@ export function createDailyView(container, { onBackToParty, onToast }) {
     }
   };
 
+  const clearHintDebounce = () => {
+    if (hintDebounce) {
+      clearTimeout(hintDebounce);
+      hintDebounce = null;
+    }
+  };
+
   const detachRevealKey = () => {
     if (revealKeyHandler) {
       document.removeEventListener('keydown', revealKeyHandler);
       revealKeyHandler = null;
     }
+  };
+
+  const renderHintBar = (suggestions, inputEl, feedbackEl, hintsEl) => {
+    currentSuggestions = suggestions || [];
+    if (!hintsEl) return;
+    if (!currentSuggestions.length) {
+      hintsEl.innerHTML = '';
+      return;
+    }
+    hintsEl.innerHTML = `
+      <span class="hint-label">DID YOU MEAN:</span>
+      ${currentSuggestions.map((s, i) => `
+        <button type="button" class="hint-chip" data-hint-name="${escapeHtml(s.displayName)}">
+          ${escapeHtml(s.displayName)}${i === 0 ? '<span class="hint-kbd">TAB</span>' : ''}
+        </button>
+      `).join('')}
+    `;
+    hintsEl.querySelectorAll('.hint-chip').forEach(btn => {
+      // Prevent blur before click fills input on desktop & mobile
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+      });
+      btn.onclick = () => {
+        inputEl.value = btn.dataset.hintName;
+        renderHintBar([], inputEl, feedbackEl, hintsEl);
+        if (feedbackEl) feedbackEl.textContent = '';
+        inputEl.focus();
+      };
+    });
   };
 
   const advanceFromReveal = () => {
@@ -98,10 +138,11 @@ export function createDailyView(container, { onBackToParty, onToast }) {
     }
   };
 
-  const finishPrompt = (inputText) => {
+  const completePrompt = (scored) => {
     clearTimer();
+    clearHintDebounce();
+    currentSuggestions = [];
     const p = prompts[idx];
-    const scored = scoreDailyAnswer(p, inputText);
     const krillions = p.answers.filter(a => a.tier === 'krillion').map(a => a.name);
     const krillionAns = krillions[0] || '—';
     const entry = {
@@ -111,7 +152,6 @@ export function createDailyView(container, { onBackToParty, onToast }) {
       rawInput: scored.rawInput,
       answer: scored.displayName,
       canonicalId: scored.canonicalId,
-      wasCorrected: scored.wasCorrected,
       tier: scored.tier,
       points: scored.points,
       krillion: krillionAns,
@@ -138,13 +178,14 @@ export function createDailyView(container, { onBackToParty, onToast }) {
       if (numEl) numEl.textContent = `${Math.max(0, Math.ceil(timeLeft))}s`;
       if (fillEl) fillEl.style.width = `${Math.max(0, (timeLeft / CLOCK_SEC) * 100)}%`;
       if (timeLeft <= 0) {
-        finishPrompt('');
+        completePrompt(makeDailyMiss(''));
       }
     }, 100);
   };
 
   const render = () => {
     detachRevealKey();
+    clearHintDebounce();
 
     if (phase === 'intro') {
       container.innerHTML = `
@@ -183,6 +224,8 @@ export function createDailyView(container, { onBackToParty, onToast }) {
     if (phase === 'playing') {
       const p = prompts[idx];
       const totalPts = results.reduce((sum, r) => sum + r.points, 0);
+      currentSuggestions = [];
+
       container.innerHTML = `
         <main class="daily-shell">
           <section class="pf-panel" style="width:min(640px, 100%);">
@@ -197,7 +240,9 @@ export function createDailyView(container, { onBackToParty, onToast }) {
             <div class="daily-meter-bar">
               <div class="daily-meter-fill" id="daily-clock-fill" style="width:${(timeLeft / CLOCK_SEC) * 100}%"></div>
             </div>
-            <h1 style="font-size:34px; margin:12px 0 18px; letter-spacing:0.04em;">${escapeHtml(p.prompt)}</h1>
+            <h1 style="font-size:34px; margin:12px 0 12px; letter-spacing:0.04em;">${escapeHtml(p.prompt)}</h1>
+            <div id="daily-feedback" class="daily-feedback" aria-live="polite"></div>
+            <div id="daily-hints" class="hint-bar" aria-live="polite"></div>
             <form class="answer-form is-my-turn" id="daily-form">
               <input id="daily-input" class="ds-input" autocomplete="off" spellcheck="false" placeholder="rarest Minecraft answer…" />
               <button class="ds-dive-btn" type="submit">LOCK IN</button>
@@ -209,14 +254,58 @@ export function createDailyView(container, { onBackToParty, onToast }) {
           </section>
         </main>
       `;
+      const form = container.querySelector('#daily-form');
       const inp = container.querySelector('#daily-input');
+      const feedbackEl = container.querySelector('#daily-feedback');
+      const hintsEl = container.querySelector('#daily-hints');
       inp.focus();
-      container.querySelector('#daily-form').onsubmit = (e) => {
+
+      inp.addEventListener('input', () => {
+        if (feedbackEl.textContent) feedbackEl.textContent = '';
+        clearHintDebounce();
+        const val = inp.value;
+        hintDebounce = setTimeout(() => {
+          const list = getSuggestions(p, val, { limit: 3 });
+          renderHintBar(list, inp, feedbackEl, hintsEl);
+        }, 80);
+      });
+
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab' && currentSuggestions.length > 0) {
+          e.preventDefault();
+          inp.value = currentSuggestions[0].displayName;
+          renderHintBar([], inp, feedbackEl, hintsEl);
+          feedbackEl.textContent = '';
+          inp.focus();
+        }
+      });
+
+      form.onsubmit = (e) => {
         e.preventDefault();
-        finishPrompt(inp.value.trim());
+        const val = inp.value.trim();
+        if (!val) return;
+        const scored = scoreDailyAnswer(p, val);
+        if (scored.valid) {
+          completePrompt(scored);
+          return;
+        }
+        // Invalid answer: do NOT advance or stop the timer!
+        sfx.wrong();
+        form.classList.remove('shake-x');
+        void form.offsetWidth;
+        form.classList.add('shake-x');
+        feedbackEl.textContent = 'Not in list';
+        renderHintBar(scored.suggestions || [], inp, feedbackEl, hintsEl);
+        inp.focus();
+        inp.select();
       };
-      container.querySelector('#btn-daily-skip').onclick = () => finishPrompt('');
-      container.querySelector('#btn-daily-exit').onclick = () => { clearTimer(); onBackToParty(); };
+
+      container.querySelector('#btn-daily-skip').onclick = () => completePrompt(makeDailyMiss(''));
+      container.querySelector('#btn-daily-exit').onclick = () => {
+        clearTimer();
+        clearHintDebounce();
+        onBackToParty();
+      };
       return;
     }
 
@@ -230,19 +319,11 @@ export function createDailyView(container, { onBackToParty, onToast }) {
       const isLast = idx === prompts.length - 1;
       const flavor = TIER_FLAVOR[entry.tier] || '';
 
-      let answerDisplay = '';
-      if (entry.tier === 'miss') {
-        answerDisplay = entry.rawInput
-          ? `<span class="reveal-ans-miss">MISS · NO MATCH (“${escapeHtml(entry.rawInput)}”)</span>`
-          : `<span class="reveal-ans-miss">MISS · OUT OF TIME / SKIPPED</span>`;
-      } else if (entry.wasCorrected && entry.rawInput && entry.rawInput.toLowerCase() !== entry.answer.toLowerCase()) {
-        answerDisplay = `
-          <span class="reveal-ans-good" style="color:${meta.color};">${escapeHtml(entry.answer)}</span>
-          <span class="meta-pill meta-pill--cyan" style="margin-left:6px;">AUTO-FIXED “${escapeHtml(entry.rawInput)}”</span>
-        `;
-      } else {
-        answerDisplay = `<span class="reveal-ans-good" style="color:${meta.color};">${escapeHtml(entry.answer)}</span>`;
-      }
+      const answerDisplay = entry.tier === 'miss'
+        ? (entry.rawInput
+            ? `<span class="reveal-ans-miss">MISS · NO MATCH (“${escapeHtml(entry.rawInput)}”)</span>`
+            : `<span class="reveal-ans-miss">MISS · OUT OF TIME / SKIPPED</span>`)
+        : `<span class="reveal-ans-good" style="color:${meta.color};">${escapeHtml(entry.answer)}</span>`;
 
       container.innerHTML = `
         <main class="daily-shell">
@@ -346,7 +427,6 @@ export function createDailyView(container, { onBackToParty, onToast }) {
                       <div style="font-size:18px; color:var(--color-foam);">${escapeHtml(r.prompt)}</div>
                       <div style="font-size:15px; color:var(--color-drift);">
                         You: <strong style="color:${meta.color};">${escapeHtml(r.answer || 'MISS')}</strong>
-                        ${r.wasCorrected && r.rawInput ? ` <span style="color:var(--color-lumen-cyan);">(auto-fixed)</span>` : ''}
                         · Gem: <span style="color:var(--color-tier-krillion);">${escapeHtml(r.krillion)}</span>
                       </div>
                     </div>
@@ -402,6 +482,7 @@ export function createDailyView(container, { onBackToParty, onToast }) {
   return {
     destroy() {
       clearTimer();
+      clearHintDebounce();
       detachRevealKey();
     }
   };

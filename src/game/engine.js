@@ -79,6 +79,7 @@ export class PufferPartyEngine {
       roundNumber: 0,
       prompt: null, // { id, pack, prompt, totalAnswers }
       usedList: [],
+      usedIds: [],
       passes: 0,
       fuseDangerLevel: 0, // 0 calm, 1 half, 2 frantic
       fuseRemainingSec: null,
@@ -139,6 +140,7 @@ export class PufferPartyEngine {
     this.usedList = [];
     this.passesThisPrompt = 0;
     this.state.usedList = [];
+    this.state.usedIds = [];
     this.state.passes = 0;
     this.state.prompt = {
       id: p.id,
@@ -458,6 +460,7 @@ export class PufferPartyEngine {
     this.state.winner = null;
     this.state.lastAction = null;
     this.state.usedList = [];
+    this.state.usedIds = [];
     this.state.prompt = null;
     this.state.fuseRemainingSec = null;
     this.state.fuseTotalMs = null;
@@ -610,18 +613,33 @@ export class PufferPartyEngine {
     if (!clean) return;
 
     const res = matchAnswer(this.currentPromptObj, clean, {
-      fuzzyMode: this.state.settings.fuzzyMode
+      fuzzyMode: this.state.settings.fuzzyMode,
+      excludeIds: this.usedIds
     });
 
     if (!res.matched) {
-      this.state.lastAction = {
-        type: 'reject',
-        playerId,
-        name: player.name,
-        text: clean,
-        reason: 'Not in this category!'
-      };
-      this.emitEvent({ type: 'reject', playerId, reason: 'Not in this category!' });
+      if (res.reason === 'used_suggest' && res.usedSuggestion) {
+        this.state.lastAction = {
+          type: 'reject',
+          playerId,
+          name: player.name,
+          text: res.usedSuggestion.displayName,
+          reason: 'Already used this round!',
+          suggestions: []
+        };
+        this.emitEvent({ type: 'reject', playerId, reason: 'Already used this round!' });
+      } else {
+        const hintNames = (res.suggestions || []).map(s => s.displayName);
+        this.state.lastAction = {
+          type: 'reject',
+          playerId,
+          name: player.name,
+          text: clean,
+          reason: 'Not in list',
+          suggestions: hintNames
+        };
+        this.emitEvent({ type: 'reject', playerId, reason: 'Not in list' });
+      }
       this.emitSnapshot();
       return;
     }
@@ -632,7 +650,8 @@ export class PufferPartyEngine {
         playerId,
         name: player.name,
         text: res.displayName,
-        reason: 'Already used this round!'
+        reason: 'Already used this round!',
+        suggestions: []
       };
       this.emitEvent({ type: 'reject', playerId, reason: 'Already used this round!' });
       this.emitSnapshot();
@@ -641,6 +660,7 @@ export class PufferPartyEngine {
 
     this._clearBotTimers();
     this.usedIds.add(res.canonicalId);
+    this.state.usedIds = [...this.usedIds];
     this.passesThisPrompt += 1;
     this.state.passes = this.passesThisPrompt;
     this.usedList.unshift({ text: res.displayName, tier: res.tier, byName: player.name });

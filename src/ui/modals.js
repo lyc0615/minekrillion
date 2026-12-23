@@ -105,7 +105,7 @@ export function openHowToPlayModal() {
         </li>
         <li>
           <span class="htp-num">2</span>
-          <span>Every valid answer earns rarity points toward an extra heart (100 pts by default, customizable by host up to max 5 hearts). Typo auto-correct fixes close misspellings automatically.</span>
+          <span>Every valid answer earns rarity points toward an extra heart (100 pts by default, customizable by host up to max 5 hearts). Close spellings show a <strong>Did you mean</strong> hint — press <strong>Tab</strong> or click to fill (never auto-submitted).</span>
         </li>
         <li>
           <span class="htp-num">3</span>

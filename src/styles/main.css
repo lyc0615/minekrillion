@@ -2055,6 +2055,69 @@ body.surface-mode {
   box-shadow: 0 0 12px currentColor;
 }
 
+/* ---- Hinted Autocorrect Chips & Inline Not-in-List Feedback ---- */
+.daily-feedback {
+  text-align: center;
+  min-height: 22px;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  color: var(--color-tier-tooclever);
+  margin-bottom: 4px;
+}
+
+.hint-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 0;
+  margin-bottom: 6px;
+}
+
+.hint-bar:empty {
+  display: none;
+}
+
+.hint-label {
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  color: var(--color-drift);
+  text-transform: uppercase;
+}
+
+.hint-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(5, 10, 20, 0.94);
+  border: 2px solid var(--color-lumen-cyan);
+  color: var(--color-lumen-cyan);
+  font-family: var(--font-mono-ui);
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(77, 227, 255, 0.18);
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+}
+
+.hint-chip:hover,
+.hint-chip:focus-visible {
+  background: var(--color-lumen-cyan);
+  color: var(--color-abyss);
+  outline: none;
+}
+
+.hint-kbd {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  line-height: 1;
+  opacity: 0.85;
+}
+
 
 /* ---- Mobile / Tablet Responsive ---- */
 @media (max-width: 1060px) {

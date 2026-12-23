@@ -109,6 +109,19 @@ export function buildDailyShareCard(dateKey, results, totalPoints) {
   return `MineKrillion #${num} · ${meters}m (${totalPoints} pts)\n${emojis}\n${band.label} · ${band.zone}`;
 }
 
+export function makeDailyMiss(rawInput = '') {
+  return {
+    valid: false,
+    tier: 'miss',
+    points: 0,
+    displayName: '—',
+    rawInput: String(rawInput ?? '').trim(),
+    canonicalId: null,
+    reason: 'miss',
+    suggestions: []
+  };
+}
+
 export function scoreDailyAnswer(promptObj, inputText) {
   const rawInput = String(inputText ?? '').trim();
   const match = matchAnswer(promptObj, rawInput, { fuzzyMode: 'lenient' });
@@ -119,8 +132,9 @@ export function scoreDailyAnswer(promptObj, inputText) {
       points: 0,
       displayName: rawInput || '—',
       rawInput,
-      wasCorrected: false,
-      canonicalId: null
+      canonicalId: null,
+      reason: match.reason || 'not_found',
+      suggestions: match.suggestions || []
     };
   }
   return {
@@ -129,7 +143,8 @@ export function scoreDailyAnswer(promptObj, inputText) {
     points: match.points,
     displayName: match.displayName,
     rawInput,
-    wasCorrected: !!match.wasCorrected,
-    canonicalId: match.canonicalId
+    canonicalId: match.canonicalId,
+    reason: 'exact',
+    suggestions: []
   };
 }

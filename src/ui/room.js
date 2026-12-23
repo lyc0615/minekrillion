@@ -1,5 +1,6 @@
 import { renderBuddySvg, renderHeartsRow } from '../data/buddies.js';
-import { PACKS, TIER_META } from '../data/prompts.js';
+import { PACKS, PROMPT_MAP, TIER_META } from '../data/prompts.js';
+import { getSuggestions } from '../game/matcher.js';
 import {
   PTS_PER_HEART_STEPS,
   FUSE_MIN_STEPS,
@@ -34,11 +35,47 @@ function stepArray(arr, current, dir) {
 export function createRoomView(container, { engine, localPlayerId, onLeave, onToast }) {
   let renderedPhase = null;
   let lastActionKey = null;
+  let lastTurnKey = null;
   let typingDebounce = null;
+  let hintDebounce = null;
+  let currentHints = []; // string[] display names (no tier leakage)
   let currentAnswerText = '';
   let currentChatText = '';
   let fuseTickInterval = null;
   let latestState = null;
+
+  const renderArenaHints = (names) => {
+    currentHints = Array.isArray(names) ? names : [];
+    const hintsEl = container.querySelector('#arena-hints');
+    const ansInput = container.querySelector('#arena-answer-input');
+    if (!hintsEl) return;
+    if (!currentHints.length) {
+      hintsEl.innerHTML = '';
+      return;
+    }
+    hintsEl.innerHTML = `
+      <span class="hint-label">DID YOU MEAN:</span>
+      ${currentHints.map((name, i) => `
+        <button type="button" class="hint-chip" data-hint-name="${escapeHtml(name)}">
+          ${escapeHtml(name)}${i === 0 ? '<span class="hint-kbd">TAB</span>' : ''}
+        </button>
+      `).join('')}
+    `;
+    hintsEl.querySelectorAll('.hint-chip').forEach(btn => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+      });
+      btn.onclick = () => {
+        if (!ansInput || ansInput.disabled) return;
+        const picked = btn.dataset.hintName;
+        ansInput.value = picked;
+        currentAnswerText = picked;
+        renderArenaHints([]);
+        engine.sendTyping(picked);
+        ansInput.focus();
+      };
+    });
+  };
 
   const stopFuseDisplayTimer = () => {
     if (fuseTickInterval) {
@@ -281,7 +318,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
 
               <div class="pf-rules-row">
                 <button class="btn-flat ${s.fuzzyMode === 'lenient' ? 'btn-flat--active' : ''}" id="btn-toggle-fuzzy" ${isHost ? '' : 'disabled'}>
-                  AUTO-CORRECT: ${s.fuzzyMode === 'lenient' ? 'ON' : 'STRICT'}
+                  TYPO HINTS: ${s.fuzzyMode === 'lenient' ? 'ON' : 'OFF'}
                 </button>
                 <button class="btn-flat ${state.privacy === 'public' ? 'btn-flat--active' : ''}" id="btn-toggle-priv" ${isHost ? '' : 'disabled'}>
                   ${state.privacy === 'public' ? 'PUBLIC · LISTED' : 'PRIVATE · CODE ONLY'}
@@ -393,8 +430,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
         const meta = TIER_META[act.tier] || TIER_META.plankton;
         fbClass = act.tier === 'krillion' || act.gainedHeart ? 'is-krill' : 'is-good';
         const extra = act.gainedHeart ? ' · +1 ♥ EXTRA HEART!' : '';
-        const corr = act.wasCorrected ? ' (auto-fixed)' : '';
-        fbText = `${act.name}: ${act.text}${corr} — ${meta.label} (+${act.points})${extra}`;
+        fbText = `${act.name}: ${act.text} — ${meta.label} (+${act.points})${extra}`;
       } else if (act.type === 'pop') {
         fbClass = 'is-error';
         fbText = `POP! The puffer burst on ${act.name}!`;
@@ -433,6 +469,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
 
           <div class="answer-bar">
             <div class="answer-feedback" id="answer-feedback"></div>
+            <div id="arena-hints" class="hint-bar" aria-live="polite"></div>
             <form class="answer-form" id="answer-form">
               <input
                 id="arena-answer-input"
@@ -458,15 +495,43 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
         typingDebounce = setTimeout(() => {
           engine.sendTyping(ansInput.value);
         }, 70);
+
+        clearTimeout(hintDebounce);
+        hintDebounce = setTimeout(() => {
+          const st = latestState;
+          const myTurnNow = st && st.phase === 'playing' && st.turnPlayerId === localPlayerId;
+          if (!myTurnNow || st.settings.fuzzyMode !== 'lenient' || !st.prompt?.id) {
+            renderArenaHints([]);
+            return;
+          }
+          const promptObj = PROMPT_MAP[st.prompt.id];
+          const usedSet = new Set(st.usedIds || []);
+          const hints = getSuggestions(promptObj, ansInput.value, { excludeIds: usedSet, limit: 3 });
+          renderArenaHints(hints.filter(h => !h.alreadyUsed).map(h => h.displayName));
+        }, 80);
       });
+
+      ansInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab' && currentHints.length > 0 && !ansInput.disabled) {
+          e.preventDefault();
+          const picked = currentHints[0];
+          ansInput.value = picked;
+          currentAnswerText = picked;
+          renderArenaHints([]);
+          engine.sendTyping(picked);
+          ansInput.focus();
+        }
+      });
+
       ansForm.onsubmit = (e) => {
         e.preventDefault();
         const val = ansInput.value.trim();
         if (!val) return;
+        clearTimeout(hintDebounce);
+        // Do NOT clear input here: accepted answers clear when turnKey advances;
+        // rejected answers stay selected so player can press Tab or retype immediately.
+        lastActionKey = null;
         engine.submitAnswer(val);
-        currentAnswerText = '';
-        ansInput.value = '';
-        engine.sendTyping('');
       };
     }
 
@@ -602,6 +667,17 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
       ? 'Type a Minecraft answer & press Enter…'
       : (activePlayer ? `${activePlayer.name} is holding the puffer…` : 'Waiting…');
 
+    const turnKey = `${state.roundNumber}-${state.turnPlayerId}-${state.passes}-${state.prompt?.id || ''}`;
+    if (turnKey !== lastTurnKey) {
+      lastTurnKey = turnKey;
+      clearTimeout(hintDebounce);
+      renderArenaHints([]);
+      if (ansInput.value) {
+        ansInput.value = '';
+        currentAnswerText = '';
+      }
+    }
+
     if (isMyTurn && document.activeElement?.id !== 'chat-input') {
       ansInput.focus();
     }
@@ -611,6 +687,15 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
       ansForm.classList.remove('shake-x');
       void ansForm.offsetWidth;
       ansForm.classList.add('shake-x');
+      if (Array.isArray(act.suggestions) && act.suggestions.length > 0) {
+        renderArenaHints(act.suggestions);
+      } else {
+        renderArenaHints([]);
+      }
+      if (isMyTurn && document.activeElement?.id !== 'chat-input') {
+        ansInput.focus();
+        ansInput.select();
+      }
     }
     lastActionKey = actionKey;
 
@@ -694,6 +779,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     destroy() {
       stopFuseDisplayTimer();
       clearTimeout(typingDebounce);
+      clearTimeout(hintDebounce);
     }
   };
 }

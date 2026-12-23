@@ -1,19 +1,23 @@
 import { TIER_META } from '../data/prompts.js';
 
-// UK/US spelling & common Minecraft shorthand token normalization
-const TOKEN_CANON = {
+// Pure UK <-> US orthographic equivalences applied during normalization (accepted as exact).
+const SPELLING_EQUIV = {
   grey: 'gray',
   armour: 'armor',
   armoured: 'armored',
   armourer: 'armorer',
   colour: 'color',
   coloured: 'colored',
-  sulfur: 'sulfur',
   sulphur: 'sulfur',
   centre: 'center',
   defence: 'defense',
   customised: 'customized',
-  ax: 'axe',
+  ax: 'axe'
+};
+
+// Common Minecraft shorthand / typo tokens used ONLY to generate "Did you mean?" hints
+// (never silently accepted or auto-entered).
+const SHORTHAND_HINTS = {
   obbi: 'obsidian',
   obby: 'obsidian',
   skelly: 'skeleton',
@@ -26,6 +30,8 @@ const TOKEN_CANON = {
   sharp: 'sharpness',
   eff: 'efficiency',
   unb: 'unbreaking',
+  regen: 'regeneration',
+  swift: 'swiftness',
   axolotol: 'axolotl',
   prismrine: 'prismarine',
   shulkr: 'shulker',
@@ -35,8 +41,6 @@ const TOKEN_CANON = {
   endrmn: 'enderman',
   elytr: 'elytra',
   tridnt: 'trident',
-  regen: 'regeneration',
-  swift: 'swiftness',
   totm: 'totem'
 };
 
@@ -60,7 +64,10 @@ const IRREGULAR_SINGULAR = {
   knives: 'knife',
   elves: 'elf',
   loaves: 'loaf',
-  beehives: 'beehive'
+  beehives: 'beehive',
+  zombies: 'zombie',
+  cookies: 'cookie',
+  pies: 'pie'
 };
 
 export function normalizeAnswer(str) {
@@ -76,16 +83,30 @@ export function normalizeAnswer(str) {
     .trim();
 
   if (!s) return '';
-  s = s.split(' ').map(t => TOKEN_CANON[t] || t).join(' ');
+  s = s.split(' ').map(t => SPELLING_EQUIV[t] || t).join(' ');
   return s;
+}
+
+function expandShorthandPhrase(norm) {
+  const parts = norm.split(' ');
+  let changed = false;
+  const expanded = parts.map(t => {
+    if (SHORTHAND_HINTS[t]) {
+      changed = true;
+      return SHORTHAND_HINTS[t];
+    }
+    return t;
+  });
+  return changed ? expanded.join(' ') : null;
 }
 
 function singularize(word) {
   if (IRREGULAR_SINGULAR[word]) return IRREGULAR_SINGULAR[word];
   if (word.length <= 3) return word;
+  if (word.endsWith('us') || word.endsWith('ss')) return word;
   if (word.endsWith('ies') && word.length > 4) return word.slice(0, -3) + 'y';
   if (word.endsWith('es') && /(ches|shes|sses|xes|zes)$/.test(word)) return word.slice(0, -2);
-  if (word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  if (word.endsWith('s')) return word.slice(0, -1);
   return word;
 }
 
@@ -220,97 +241,93 @@ function getIndex(promptObj) {
   return idxObj;
 }
 
-function rawDiffersFromCanonical(rawInput, entry) {
-  const cleanRaw = String(rawInput ?? '').toLowerCase().trim().replace(/^\/+/, '').replace(/\s+/g, ' ');
-  const cleanDisp = entry.displayName.toLowerCase().trim().replace(/\s+/g, ' ');
-  return cleanRaw !== cleanDisp;
-}
-
-export function matchAnswer(promptObj, rawInput, { fuzzyMode = 'lenient' } = {}) {
-  const rawLower = String(rawInput ?? '').toLowerCase().trim().replace(/^\/+/, '').replace(/['"`’‘]/g, '').replace(/\s+/g, ' ');
+// Compute ranked "Did you mean?" suggestion hints WITHOUT exposing rarity tier or points.
+// Returns [] if input is empty, already an exact/plural match, or shorter than 4 characters.
+export function getSuggestions(promptObj, rawInput, { excludeIds = null, limit = 3 } = {}) {
+  if (!promptObj) return [];
   const norm = normalizeAnswer(rawInput);
-  if (!norm) {
-    return { matched: false, reason: 'empty' };
-  }
+  if (!norm || norm.length < 4) return [];
+
   const { exactMap, singularMap, coreMap, squashMap, sortedMap, fuzzyList } = getIndex(promptObj);
-
-  // 1. Exact canonical or alias (still flag shorthand/UK-US normalization if noticeably different)
-  if (exactMap.has(norm)) {
-    const hit = exactMap.get(norm);
-    return { matched: true, wasCorrected: rawLower !== norm && !hit.displayName.toLowerCase().includes(rawLower), ...hit };
-  }
-
-  // 2. Safe singular/plural match (irregular + regular)
   const sing = singularPhrase(norm);
-  if (singularMap.has(sing)) {
-    const hit = singularMap.get(sing);
-    return { matched: true, wasCorrected: false, ...hit };
+
+  // Already a valid direct match — no hint needed.
+  if (exactMap.has(norm) || singularMap.has(sing)) {
+    return [];
   }
 
-  // 3. Space-squashed match ("deep slate" -> "Deepslate", "red stone" -> "Redstone Dust")
+  const ranked = new Map(); // canonicalId -> { entry, score }
+  const record = (entry, score) => {
+    if (!entry) return;
+    const prev = ranked.get(entry.canonicalId);
+    if (!prev || score < prev.score) {
+      ranked.set(entry.canonicalId, { entry, score });
+    }
+  };
+
+  // 1. Shorthand-expanded exact/singular match (SHORTHAND_HINTS)
+  const expanded = expandShorthandPhrase(norm);
+  if (expanded) {
+    const expSing = singularPhrase(expanded);
+    if (exactMap.has(expanded)) record(exactMap.get(expanded), 0.01);
+    else if (singularMap.has(expSing)) record(singularMap.get(expSing), 0.01);
+    const expCore = corePhrase(expanded);
+    if (coreMap.has(expCore)) record(coreMap.get(expCore), 0.03);
+    const expSq = squash(expSing);
+    if (squashMap.has(expSq)) record(squashMap.get(expSq), 0.02);
+  }
+
+  // 2. Space-squashed match ("deep slate" -> "Deepslate", "red stone" -> "Redstone")
   const sq = squash(sing);
   if (squashMap.has(sq)) {
-    const hit = squashMap.get(sq);
-    return { matched: true, wasCorrected: rawDiffersFromCanonical(rawInput, hit), ...hit };
+    record(squashMap.get(sq), 0.02);
   }
 
-  // 4. Stopword-stripped core match ("totem undying" -> "Totem of Undying", "heart sea" -> "Heart of the Sea")
+  // 3. Stopword-stripped core match ("totem undying" -> "Totem of Undying", "heart sea" -> "Heart of the Sea")
   const core = corePhrase(norm);
   if (coreMap.has(core)) {
-    const hit = coreMap.get(core);
-    return { matched: true, wasCorrected: true, ...hit };
+    record(coreMap.get(core), 0.04);
   }
 
-  // Strict mode stops before word-order swaps and edit-distance fuzzy matching
-  if (fuzzyMode !== 'lenient') {
-    return { matched: false, reason: 'not_found' };
-  }
-
-  // 5. Reordered multi-word tokens ("piglin zombie" -> "Zombified Piglin", "oak dark" -> "Dark Oak")
+  // 4. Reordered multi-word tokens ("oak dark" -> "Dark Oak", "piglin zombie" -> "Zombified Piglin")
   const srt = sortedPhrase(norm);
   if (srt && sortedMap.has(srt)) {
-    const hit = sortedMap.get(srt);
-    return { matched: true, wasCorrected: true, ...hit };
+    record(sortedMap.get(srt), 0.05);
   }
 
-  // Never fuzzy-match 1-3 character junk ("zox", "abc")
-  if (norm.length < 4) {
-    return { matched: false, reason: 'not_found' };
-  }
-
-  // 6. Damerau-Levenshtein + safe 4-char rules + multi-word per-token fuzzy match
-  const inTokens = sing.split(' ').filter(Boolean);
-  let best = null;
-  let bestScore = Infinity;
+  // 5. Damerau-Levenshtein + safe 4-char rules + multi-word per-token fuzzy match
+  const probeSing = expanded ? singularPhrase(expanded) : sing;
+  const probeSq = squash(probeSing);
+  const inTokens = probeSing.split(' ').filter(Boolean);
 
   for (const cand of fuzzyList) {
     let dist = 99;
-    let maxLen = Math.max(sing.length, cand.norm.length);
+    let maxLen = Math.max(probeSing.length, cand.norm.length);
 
-    if (sing.length === 4) {
-      // Safe 4-char typo handling: pure transposition vs 4-char target (wofl->wolf, irno->iron)
+    if (probeSing.length === 4) {
+      // Pure adjacent transposition vs 4-char target (wofl->wolf, irno->iron)
       // OR distance 1 vs 5-char target sharing the same first letter (blze->blaze, gast->ghast)
-      if (cand.norm.length === 4 && isPureAdjacentTransposition(sing, cand.norm)) {
+      if (cand.norm.length === 4 && isPureAdjacentTransposition(probeSing, cand.norm)) {
         dist = 1;
         maxLen = 4;
-      } else if (cand.norm.length === 5 && cand.norm[0] === sing[0]) {
-        const d5 = damerauLevenshtein(sing, cand.norm, 1);
+      } else if (cand.norm.length === 5 && cand.norm[0] === probeSing[0]) {
+        const d5 = damerauLevenshtein(probeSing, cand.norm, 1);
         if (d5 === 1) {
           dist = 1;
           maxLen = 5;
         }
       }
     } else {
-      const allowed = maxFuzzyDistance(Math.min(sing.length, cand.norm.length));
+      const allowed = maxFuzzyDistance(Math.min(probeSing.length, cand.norm.length));
       if (allowed > 0) {
-        dist = damerauLevenshtein(sing, cand.norm, allowed);
+        dist = damerauLevenshtein(probeSing, cand.norm, allowed);
       }
-      const sqAllowed = maxFuzzyDistance(Math.min(sq.length, cand.sq.length));
-      if (sqAllowed > 0 && sq.length >= 5) {
-        const dSq = damerauLevenshtein(sq, cand.sq, sqAllowed);
+      const sqAllowed = maxFuzzyDistance(Math.min(probeSq.length, cand.sq.length));
+      if (sqAllowed > 0 && probeSq.length >= 5) {
+        const dSq = damerauLevenshtein(probeSq, cand.sq, sqAllowed);
         if (dSq < dist) {
           dist = dSq;
-          maxLen = Math.max(sq.length, cand.sq.length);
+          maxLen = Math.max(probeSq.length, cand.sq.length);
         }
       }
 
@@ -332,25 +349,73 @@ export function matchAnswer(promptObj, rawInput, { fuzzyMode = 'lenient' } = {})
         const totalCap = Math.min(4, inTokens.length + 1);
         if (ok && sumDist > 0 && sumDist <= totalCap) {
           dist = sumDist;
-          maxLen = Math.max(sing.length, cand.norm.length);
+          maxLen = Math.max(probeSing.length, cand.norm.length);
         }
       }
     }
 
     if (dist < 99) {
-      const ratio = dist / Math.max(1, maxLen);
-      if (ratio < bestScore) {
-        bestScore = ratio;
-        best = cand.entry;
-      }
+      record(cand.entry, 0.1 + dist / Math.max(1, maxLen));
     }
   }
 
-  if (best) {
-    return { matched: true, wasCorrected: true, ...best };
+  const list = [...ranked.values()].map(({ entry, score }) => ({
+    canonicalId: entry.canonicalId,
+    displayName: entry.displayName,
+    alreadyUsed: !!(excludeIds && excludeIds.has(entry.canonicalId)),
+    score
+  }));
+
+  // Prefer unused answers first, then lowest normalized distance ratio
+  list.sort((a, b) => {
+    if (a.alreadyUsed !== b.alreadyUsed) return a.alreadyUsed ? 1 : -1;
+    return a.score - b.score;
+  });
+
+  return list.slice(0, limit).map(({ canonicalId, displayName, alreadyUsed }) => ({
+    canonicalId,
+    displayName,
+    alreadyUsed
+  }));
+}
+
+// Strict direct match only (exact canonical, curated alias, UK/US spelling, regular/irregular plural).
+// Close typos, shorthands, spacing, and word-order swaps are NEVER auto-entered; they are returned
+// as suggestions so players explicitly confirm via Tab or click.
+export function matchAnswer(promptObj, rawInput, { fuzzyMode = 'lenient', excludeIds = null } = {}) {
+  const norm = normalizeAnswer(rawInput);
+  if (!norm) {
+    return { matched: false, reason: 'empty', suggestions: [], usedSuggestion: null };
+  }
+  const { exactMap, singularMap } = getIndex(promptObj);
+
+  // 1. Exact canonical or curated alias (after pure UK/US spelling & prefix/punctuation normalization)
+  if (exactMap.has(norm)) {
+    return { matched: true, wasCorrected: false, ...exactMap.get(norm) };
   }
 
-  return { matched: false, reason: 'not_found' };
+  // 2. Safe singular/plural match (irregular + regular)
+  const sing = singularPhrase(norm);
+  if (singularMap.has(sing)) {
+    return { matched: true, wasCorrected: false, ...singularMap.get(sing) };
+  }
+
+  // Unmatched: return hints only when fuzzyMode === 'lenient'
+  if (fuzzyMode !== 'lenient') {
+    return { matched: false, reason: 'not_found', suggestions: [], usedSuggestion: null };
+  }
+
+  const all = getSuggestions(promptObj, rawInput, { excludeIds, limit: 3 });
+  const unused = all.filter(s => !s.alreadyUsed);
+  const usedMatch = all.find(s => s.alreadyUsed) || null;
+
+  if (unused.length > 0) {
+    return { matched: false, reason: 'suggest', suggestions: unused, usedSuggestion: null };
+  }
+  if (usedMatch) {
+    return { matched: false, reason: 'used_suggest', suggestions: [], usedSuggestion: usedMatch };
+  }
+  return { matched: false, reason: 'not_found', suggestions: [], usedSuggestion: null };
 }
 
 export function getRecapHighlights(promptObj, usedIdsSet = new Set()) {
