@@ -8,7 +8,7 @@ export const FUSE_MAX_STEPS = [8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60];
 export const TURN_TIME_STEPS = [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
 
 export const MAX_HEARTS_CAP = 5;
-const RATING_KEY = 'minekrillion_rating';
+const RATING_KEY = 'scikrillion_rating';
 
 export function getBrowserRating() {
   const raw = Number(localStorage.getItem(RATING_KEY));
@@ -306,7 +306,7 @@ export class PufferPartyEngine {
         const rec = this._makePlayerRecord({
           id: gp.id,
           name: safeName,
-          buddy: gp.buddy || 'axolotl',
+          buddy: gp.buddy || 'atom',
           isHost: false,
           isBot: false
         });
@@ -595,7 +595,7 @@ export class PufferPartyEngine {
     this.state.chat.push({
       id: Math.random().toString(36).slice(2, 9),
       sender: 'REEF',
-      buddy: 'puffer',
+      buddy: 'flask',
       text,
       ts: Date.now(),
       system: true

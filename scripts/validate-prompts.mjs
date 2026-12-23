@@ -2,6 +2,7 @@ import { ALL_PROMPTS, PACKS, PROMPT_MAP, TOTAL_ANSWERS } from '../src/data/promp
 import { getSuggestions, matchAnswer, normalizeAnswer } from '../src/game/matcher.js';
 
 let errors = 0;
+let warnings = 0;
 let totalAnswers = 0;
 const validTiers = new Set(['plankton', 'tooclever', 'schooler', 'rare', 'deepcut', 'krillion']);
 const validPacks = new Set(PACKS.map(p => p.id).filter(id => id !== 'all'));
@@ -16,7 +17,7 @@ function assert(cond, msg) {
   if (!cond) fail(msg);
 }
 
-console.log(`Validating ${ALL_PROMPTS.length} Minecraft trivia categories...`);
+console.log(`Validating ${ALL_PROMPTS.length} General Science / IAL Unit 1 categories...`);
 assert(ALL_PROMPTS.length >= 60, `Expected >= 60 categories, got ${ALL_PROMPTS.length}`);
 
 for (const p of ALL_PROMPTS) {
@@ -44,6 +45,7 @@ for (const p of ALL_PROMPTS) {
       const n = normalizeAnswer(form);
       if (seenNormalized.has(n) && seenNormalized.get(n) !== ans.name) {
         console.warn(`! Alias overlap in ${p.id}: "${form}" maps to both "${seenNormalized.get(n)}" and "${ans.name}"`);
+        warnings++;
       } else {
         seenNormalized.set(n, ans.name);
       }
@@ -57,55 +59,59 @@ for (const p of ALL_PROMPTS) {
 
 assert(totalAnswers === TOTAL_ANSWERS, `TOTAL_ANSWERS mismatch: ${TOTAL_ANSWERS} vs ${totalAnswers}`);
 
-// Core matcher unit assertions
-const mobs = PROMPT_MAP['hostile-mobs'];
-const neutral = PROMPT_MAP['neutral-mobs'];
-const biomes = PROMPT_MAP['overworld-biomes'];
-const light = PROMPT_MAP['light-blocks'];
-const copper = PROMPT_MAP['copper-variants'];
-const dyes = PROMPT_MAP['dye-colors'];
-const tools = PROMPT_MAP['tools-weapons-combat'];
-const stones = PROMPT_MAP['stone-building-blocks'];
-const ores = PROMPT_MAP['ores-minerals'];
-const redstone = PROMPT_MAP['redstone-components'];
-const woods = PROMPT_MAP['wood-types'];
-const cmds = PROMPT_MAP['slash-commands'];
-const passive = PROMPT_MAP['passive-mobs'];
-const plants = PROMPT_MAP['flowers-plants-crops'];
+// Core matcher unit assertions for General Science / IAL Unit 1
+const vectors = PROMPT_MAP['vector-quantities'];
+const scalars = PROMPT_MAP['scalar-quantities'];
+const materials = PROMPT_MAP['materials-properties-ial'];
+const laws = PROMPT_MAP['physics-laws-principles'];
+const units = PROMPT_MAP['si-units'];
+const fluids = PROMPT_MAP['fluids-viscosity-ial'];
+const elements = PROMPT_MAP['periodic-elements-common'];
+const atomic = PROMPT_MAP['atomic-structure-ial'];
+const energetics = PROMPT_MAP['energetics-stoichiometry-ial'];
+const organelles = PROMPT_MAP['cell-organelles'];
+const transport = PROMPT_MAP['membrane-transport-ial'];
+const heart = PROMPT_MAP['heart-circulatory-ial'];
+const respiration = PROMPT_MAP['respiration-gas-exchange'];
+const microbes = PROMPT_MAP['microbes-ecosystems'];
+const bioMol = PROMPT_MAP['biological-molecules-ial'];
+const mechanics = PROMPT_MAP['mechanics-kinematics-terms'];
+const energy = PROMPT_MAP['energy-stores-transfers'];
 
-// 1. Direct matches (exact, curated alias, UK/US spelling, slash command, regular & irregular plurals)
-assert(matchAnswer(mobs, 'Zombie').matched, 'Exact match failed: Zombie');
-assert(matchAnswer(mobs, '  the zombies! ').matched, 'Normalization + plural failed: the zombies!');
-assert(matchAnswer(mobs, 'zombie pigman').displayName === 'Zombified Piglin', 'Alias match failed: zombie pigman');
-assert(matchAnswer(mobs, 'endermen').displayName === 'Enderman', 'Irregular plural failed: endermen');
-assert(matchAnswer(neutral, 'wolves').displayName === 'Wolf', 'Irregular plural failed: wolves');
-assert(matchAnswer(plants, 'cacti').displayName === 'Cactus', 'Irregular plural failed: cacti -> Cactus');
-assert(matchAnswer(biomes, 'mesa').displayName === 'Badlands', 'Biome alias failed: mesa -> Badlands');
-assert(matchAnswer(light, "jack o'lantern").matched, 'Apostrophe match failed');
-assert(matchAnswer(copper, 'waxed lightly weathered cut copper stairs').tier === 'krillion', 'Copper Krillion alias failed');
-assert(matchAnswer(mobs, 'Illusioner').tier === 'krillion', 'Krillion tier lookup failed');
-assert(matchAnswer(cmds, '/gamemode').displayName === 'gamemode', 'Slash command prefix failed: /gamemode');
-assert(matchAnswer(cmds, 'gamemode').matched, 'Command exact match failed: gamemode');
-assert(matchAnswer(dyes, 'grey dye').displayName === 'Gray Dye', 'UK spelling failed: grey dye');
-assert(matchAnswer(tools, 'chainmail armour').displayName === 'Chainmail Chestplate', 'UK spelling failed: chainmail armour');
+// 1. Direct matches (exact, UK <-> US scientific spellings, apostrophes, aliases, scientific plurals)
+assert(matchAnswer(vectors, 'Velocity').matched, 'Exact match failed: Velocity');
+assert(matchAnswer(materials, 'Young Modulus').matched, 'Exact match failed: Young Modulus');
+assert(matchAnswer(heart, 'Haemoglobin').displayName === 'Hemoglobin', 'UK spelling failed: Haemoglobin');
+assert(matchAnswer(elements, 'aluminium').displayName === 'Aluminum', 'UK spelling failed: aluminium');
+assert(matchAnswer(elements, 'sulphur').displayName === 'Sulfur', 'UK spelling failed: sulphur');
+assert(matchAnswer(units, 'metre').displayName === 'Meter', 'UK spelling failed: metre');
+assert(matchAnswer(atomic, 'ionisation energy').displayName === 'Ionization Energy', 'UK spelling failed: ionisation energy');
+assert(matchAnswer(laws, "Hooke's Law").displayName === 'Hooke Law', 'Apostrophe/alias failed: Hooke\'s Law');
+assert(matchAnswer(laws, 'Hookes Law').displayName === 'Hooke Law', 'Alias failed: Hookes Law');
+assert(matchAnswer(units, 'Newton').matched, 'Exact match failed: Newton');
+assert(matchAnswer(energy, 'gpe').displayName === 'Gravitational Potential Energy', 'Alias failed: gpe');
+assert(matchAnswer(transport, 'atp').displayName === 'ATP', 'Alias failed: atp');
+assert(matchAnswer(organelles, 'mitochondria').displayName === 'Mitochondrion', 'Scientific plural failed: mitochondria');
+assert(matchAnswer(respiration, 'alveoli').displayName === 'Alveoli', 'Scientific plural/exact failed: alveoli');
+assert(matchAnswer(respiration, 'alveolus').displayName === 'Alveoli', 'Scientific singular alias failed: alveolus');
+assert(matchAnswer(microbes, 'bacteria').displayName === 'Bacterium', 'Scientific plural failed: bacteria');
+assert(matchAnswer(organelles, 'nuclei').displayName === 'Nucleus', 'Scientific plural failed: nuclei');
+assert(matchAnswer(bioMol, 'haemoglobin').displayName === 'Hemoglobin', 'UK spelling in bioMol failed: haemoglobin');
 
-// 2. Non-auto-entered hints (must NOT match directly, must suggest expected canonical answer without leaking tier)
+// 2. Non-auto-entered hints (must NOT match directly, must suggest expected canonical answer without leaking tier/points)
 const hintCases = [
-  [ores, 'diamnod', 'Diamond'],
-  [passive, 'axoltol', 'Axolotl'],
-  [neutral, 'wofl', 'Wolf'],
-  [mobs, 'blze', 'Blaze'],
-  [mobs, 'gast', 'Ghast'],
-  [mobs, 'zombe', 'Zombie'],
-  [mobs, 'enderma', 'Enderman'],
-  [stones, 'deep slate', 'Deepslate'],
-  [ores, 'red stone', 'Redstone'],
-  [tools, 'totem undying', 'Totem of Undying'],
-  [ores, 'heart sea', 'Heart of the Sea'],
-  [woods, 'oak dark', 'Dark Oak'],
-  [redstone, 'calibratd sculk senor', 'Calibrated Sculk Sensor'],
-  [mobs, 'withr skelton', 'Wither Skeleton'],
-  [stones, 'obby', 'Obsidian']
+  [organelles, 'mitocondria', 'Mitochondrion'],
+  [atomic, 'elecron', 'Electron'],
+  [vectors, 'velocty', 'Velocity'],
+  [fluids, 'viscocity', 'Viscosity'],
+  [energetics, 'enthapy', 'Enthalpy Change'],
+  [transport, 'osmosi', 'Osmosis'],
+  [materials, 'youngmodulus', 'Young Modulus'],
+  [mechanics, 'conservation momentum', 'Conservation of Momentum'],
+  [materials, 'modulus young', 'Young Modulus'],
+  [energy, 'gravitational potentil enrgy', 'Gravitational Potential Energy'],
+  [organelles, 'cloroplast', 'Chloroplast'],
+  [vectors, 'momentm', 'Momentum']
 ];
 
 for (const [promptObj, typo, expected] of hintCases) {
@@ -117,33 +123,49 @@ for (const [promptObj, typo, expected] of hintCases) {
   assert(!('points' in (res.suggestions?.[0] || {})), `Suggestion for "${typo}" must not leak points`);
 }
 
+// Check photosynthesis hint in chemical-reactions-types
+const reactions = PROMPT_MAP['chemical-reactions-types'];
+const photoRes = matchAnswer(reactions, 'photosynthisis', { fuzzyMode: 'lenient' });
+assert(!photoRes.matched && photoRes.reason === 'suggest' && photoRes.suggestions?.[0]?.displayName === 'Photosynthesis',
+  `Expected Photosynthesis hint for photosynthisis, got ${JSON.stringify(photoRes)}`);
+
+// Check gravty hint in types-of-forces
+const forces = PROMPT_MAP['types-of-forces'];
+const gravRes = matchAnswer(forces, 'gravty', { fuzzyMode: 'lenient' });
+assert(!gravRes.matched && gravRes.reason === 'suggest' && gravRes.suggestions?.[0]?.displayName === 'Gravity',
+  `Expected Gravity hint for gravty, got ${JSON.stringify(gravRes)}`);
+
 // 3. excludeIds handling (filters used answers & returns used_suggest when only a used answer matches)
-const zombieIdx = mobs.answers.findIndex(x => x.name === 'Zombie');
-const zombieId = `${mobs.id}:${zombieIdx}`;
-const usedRes = matchAnswer(mobs, 'zombe', { fuzzyMode: 'lenient', excludeIds: new Set([zombieId]) });
-assert(!usedRes.matched && usedRes.reason === 'used_suggest' && usedRes.usedSuggestion?.displayName === 'Zombie',
-  `Expected used_suggest for excluded Zombie, got ${JSON.stringify(usedRes)}`);
-assert(getSuggestions(mobs, 'Zombie').length === 0, 'Exact match should not show suggestions');
+const velIdx = vectors.answers.findIndex(x => x.name === 'Velocity');
+const velId = `${vectors.id}:${velIdx}`;
+const usedRes = matchAnswer(vectors, 'velocty', { fuzzyMode: 'lenient', excludeIds: new Set([velId]) });
+assert(!usedRes.matched && usedRes.reason === 'used_suggest' && usedRes.usedSuggestion?.displayName === 'Velocity',
+  `Expected used_suggest for excluded Velocity, got ${JSON.stringify(usedRes)}`);
+assert(getSuggestions(vectors, 'Velocity').length === 0, 'Exact match should not show suggestions');
 
 // 4. Strict mode returns no suggestions for typos/swaps
-const strictTypo = matchAnswer(mobs, 'enderma', { fuzzyMode: 'strict' });
+const strictTypo = matchAnswer(vectors, 'velocty', { fuzzyMode: 'strict' });
 assert(!strictTypo.matched && strictTypo.reason === 'not_found' && strictTypo.suggestions.length === 0,
-  'Strict mode should reject enderma with no suggestions');
-const strictSwap = matchAnswer(woods, 'oak dark', { fuzzyMode: 'strict' });
+  'Strict mode should reject velocty with no suggestions');
+const strictSwap = matchAnswer(materials, 'modulus young', { fuzzyMode: 'strict' });
 assert(!strictSwap.matched && strictSwap.reason === 'not_found' && strictSwap.suggestions.length === 0,
   'Strict mode should reject word-order swap with no suggestions');
 
-// 5. Short gibberish & non-Minecraft answers return not_found with no suggestions
-for (const junk of ['zox', 'abc', 'pikachu']) {
-  const jr = matchAnswer(mobs, junk, { fuzzyMode: 'lenient' });
+// 5. Short gibberish & non-science answers return not_found with no suggestions
+for (const junk of ['zox', 'abc', 'pikachu', 'creeper']) {
+  const jr = matchAnswer(vectors, junk, { fuzzyMode: 'lenient' });
   assert(!jr.matched && jr.reason === 'not_found' && jr.suggestions.length === 0,
     `Junk "${junk}" should return not_found with no suggestions`);
 }
 
+// 6. Verify -is/-cs/-as words do not silently drop trailing 's'
+assert(!matchAnswer(transport, 'osmosi', { fuzzyMode: 'strict' }).matched, 'osmosi must not direct-match Osmosis');
+assert(!matchAnswer(PROMPT_MAP['science-branches'], 'physic', { fuzzyMode: 'strict' }).matched, 'physic must not direct-match Physics');
+
 if (errors > 0) {
-  console.error(`\nValidation FAILED with ${errors} error(s).`);
+  console.error(`\nValidation FAILED with ${errors} error(s) and ${warnings} warning(s).`);
   process.exit(1);
 }
 
-console.log(`✓ All ${ALL_PROMPTS.length} categories valid (${totalAnswers} total entries across ${validPacks.size} packs).`);
-console.log('✓ All direct-match and non-auto-entered hint assertions passed.');
+console.log(`✓ All ${ALL_PROMPTS.length} categories valid (${totalAnswers} total entries across ${validPacks.size} packs, ${warnings} alias warnings).`);
+console.log('✓ All Science & IAL Unit 1 direct-match and non-auto-entered hint assertions passed.');

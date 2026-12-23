@@ -2,9 +2,9 @@ import Peer from 'peerjs';
 
 // Krillion 4-letter room alphabet (drops I and O to avoid confusion with 1 and 0)
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const PEER_PREFIX = 'minekrillion-v1-';
-const DIR_CHANNEL_NAME = 'minekrillion-directory';
-const ROOM_CHANNEL_PREFIX = 'minekrillion-room-';
+const PEER_PREFIX = 'scikrillion-v1-';
+const DIR_CHANNEL_NAME = 'scikrillion-directory';
+const ROOM_CHANNEL_PREFIX = 'scikrillion-room-';
 
 const DEFAULT_ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -33,7 +33,7 @@ function makeClientId() {
 
 function readPeerConfig() {
   try {
-    const raw = localStorage.getItem('minekrillion_settings');
+    const raw = localStorage.getItem('scikrillion_settings');
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (s.peerHost && s.peerHost.trim()) {

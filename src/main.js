@@ -15,9 +15,11 @@ import {
   closeModals
 } from './ui/modals.js';
 
-const PROFILE_KEY = 'minekrillion_profile';
-const TAB_ID_KEY = 'minekrillion_tab_id';
-const SETTINGS_KEY = 'minekrillion_settings';
+import { BUDDY_MAP } from './data/buddies.js';
+
+const PROFILE_KEY = 'scikrillion_profile';
+const TAB_ID_KEY = 'scikrillion_tab_id';
+const SETTINGS_KEY = 'scikrillion_settings';
 
 function getTabPlayerId() {
   try {
@@ -36,16 +38,17 @@ function loadProfile() {
   const id = getTabPlayerId();
   try {
     const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+    const buddy = typeof p.buddy === 'string' && BUDDY_MAP[p.buddy] ? p.buddy : 'atom';
     return {
       id,
       name: typeof p.name === 'string' ? p.name : '',
-      buddy: typeof p.buddy === 'string' ? p.buddy : 'axolotl'
+      buddy
     };
   } catch {
     return {
       id,
       name: '',
-      buddy: 'axolotl'
+      buddy: 'atom'
     };
   }
 }
@@ -252,6 +255,7 @@ function showLobby() {
   route = 'party';
   document.body.classList.remove('surface-mode');
   bgCanvas.setTheme('reef');
+  window.scrollTo(0, 0);
 
   const view = renderLobbyView(appEl, {
     profile,
@@ -301,11 +305,12 @@ function enterRoom({ role, code = null, maxPlayers = 6, pack = 'all', privacy = 
   route = 'room';
   document.body.classList.remove('surface-mode');
   bgCanvas.setTheme('reef');
+  window.scrollTo(0, 0);
 
   const localPlayer = {
     id: profile.id,
-    name: profile.name.trim() || 'Miner',
-    buddy: profile.buddy || 'axolotl'
+    name: profile.name.trim() || 'Scientist',
+    buddy: profile.buddy || 'atom'
   };
 
   let engine = null;
@@ -363,6 +368,7 @@ function showDaily() {
   route = 'daily';
   document.body.classList.add('surface-mode');
   bgCanvas.setTheme('surface');
+  window.scrollTo(0, 0);
 
   activeView = createDailyView(appEl, {
     onBackToParty: () => {

@@ -194,13 +194,13 @@ export function createDailyView(container, { onBackToParty, onToast }) {
             <div class="eyebrow" style="color:#0b1526; background:rgba(232,241,255,0.75); display:inline-block; padding:2px 10px;">
               DIVE #${diveNum} · ${dateKey}
             </div>
-            <h1 class="ds-title ds-title--daily">MINEKRILLION</h1>
-            <div class="daily-intro-sub">7 prompts · 25 seconds each · rarer answers dig deeper</div>
+            <h1 class="ds-title ds-title--daily">SCIKRILLION</h1>
+            <div class="daily-intro-sub">7 prompts · 25 seconds each · rarer answers dive deeper</div>
           </div>
 
           <section class="pf-panel" style="width:min(480px, 100%); text-align:center;">
             <p style="font-size:20px; margin:4px 0 16px; color:var(--color-foam);">
-              Same 7 Minecraft questions for everyone today. See your exact rarity tier after every answer and dig straight to Bedrock!
+              Same 7 General Science &amp; IAL Unit 1 questions for everyone today. See your exact rarity tier after every answer and dive straight to the Hadal Trench!
             </p>
             <button class="ds-begin-btn" id="btn-daily-start">▼ BEGIN DESCENT ▼</button>
             <div style="margin-top:12px;">
@@ -244,7 +244,7 @@ export function createDailyView(container, { onBackToParty, onToast }) {
             <div id="daily-feedback" class="daily-feedback" aria-live="polite"></div>
             <div id="daily-hints" class="hint-bar" aria-live="polite"></div>
             <form class="answer-form is-my-turn" id="daily-form">
-              <input id="daily-input" class="ds-input" autocomplete="off" spellcheck="false" placeholder="rarest Minecraft answer…" />
+              <input id="daily-input" class="ds-input" autocomplete="off" spellcheck="false" placeholder="rarest science answer…" />
               <button class="ds-dive-btn" type="submit">LOCK IN</button>
             </form>
             <div style="display:flex; justify-content:space-between; margin-top:14px;">

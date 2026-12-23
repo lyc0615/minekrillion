@@ -1,5 +1,5 @@
 // Pure Web Audio API 8-bit sound synthesizer (zero external audio files).
-const MUTE_KEY = 'minekrillion_muted';
+const MUTE_KEY = 'scikrillion_muted';
 
 class SoundEngine {
   constructor() {

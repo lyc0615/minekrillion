@@ -1,27 +1,27 @@
-// Smart Minecraft bots for solo/fill play with realistic typing simulation & rarity picks.
+// Smart science bots for solo/fill play with realistic typing simulation & rarity picks.
 export const BOT_ROSTER = [
-  { name: 'Steve',    buddy: 'creeper' },
-  { name: 'Alex',     buddy: 'axolotl' },
-  { name: 'Piglin',   buddy: 'puffer' },
-  { name: 'Villager', buddy: 'turtle' },
-  { name: 'Allay',    buddy: 'glow_squid' },
-  { name: 'Ender',    buddy: 'enderman' },
-  { name: 'Warden',   buddy: 'warden' },
-  { name: 'Elder',    buddy: 'guardian' },
-  { name: 'Squiddy',  buddy: 'squid' },
-  { name: 'Sniffer',  buddy: 'axolotl' },
-  { name: 'Breeze',   buddy: 'glow_squid' },
-  { name: 'Golem',    buddy: 'guardian' },
-  { name: 'Strider',  buddy: 'puffer' },
-  { name: 'Drowned',  buddy: 'squid' },
-  { name: 'Blaze',    buddy: 'creeper' }
+  { name: 'Newton',   buddy: 'atom' },
+  { name: 'Curie',    buddy: 'flask' },
+  { name: 'Darwin',   buddy: 'cell' },
+  { name: 'Faraday',  buddy: 'magnet' },
+  { name: 'Franklin', buddy: 'dna' },
+  { name: 'Hooke',    buddy: 'scope' },
+  { name: 'Stokes',   buddy: 'prism' },
+  { name: 'Galileo',  buddy: 'planet' },
+  { name: 'Tesla',    buddy: 'volt' },
+  { name: 'Mendel',   buddy: 'cell' },
+  { name: 'Bohr',     buddy: 'atom' },
+  { name: 'Avogadro', buddy: 'flask' },
+  { name: 'Maxwell',  buddy: 'magnet' },
+  { name: 'Joule',    buddy: 'volt' },
+  { name: 'Kepler',   buddy: 'planet' }
 ];
 
 export function createBotPlayer(existingNames = new Set()) {
   const available = BOT_ROSTER.filter(b => !existingNames.has(b.name));
   const pick = available.length
     ? available[Math.floor(Math.random() * available.length)]
-    : { name: `Miner${Math.floor(Math.random() * 90 + 10)}`, buddy: 'creeper' };
+    : { name: `Scholar${Math.floor(Math.random() * 90 + 10)}`, buddy: 'atom' };
 
   return {
     id: 'bot_' + Math.random().toString(36).slice(2, 9),

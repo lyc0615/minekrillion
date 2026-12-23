@@ -1,5 +1,5 @@
 import { ALL_PROMPTS, PACKS } from '../data/prompts.js';
-import { renderPufferSvg } from '../data/buddies.js';
+import { renderPufferThumb } from './puffer.js';
 
 function el(html) {
   const wrap = document.createElement('div');
@@ -48,7 +48,7 @@ export function openMenuModal({ currentRoute, onNavigate, onOpenHowToPlay, onOpe
     <div class="dialog-box" role="dialog" aria-modal="true" aria-label="Menu">
       <div class="dialog-head">
         <div>
-          <div class="eyebrow">MINEKRILLION</div>
+          <div class="eyebrow">SCIKRILLION</div>
           <h2 class="dialog-title">MENU</h2>
         </div>
         <button class="dialog-close" data-close aria-label="Close">×</button>
@@ -56,11 +56,11 @@ export function openMenuModal({ currentRoute, onNavigate, onOpenHowToPlay, onOpe
       <div class="field-label">DIVE IN</div>
       <div class="menu-grid">
         <button class="menu-tile ${currentRoute === 'party' ? 'is-active' : ''}" id="nav-party">
-          <span class="sym">${renderPufferSvg('calm', 24)}</span>
+          <span class="sym">${renderPufferThumb(24)}</span>
           <span>Puffer Party</span>
         </button>
         <button class="menu-tile ${currentRoute === 'daily' ? 'is-active' : ''}" id="nav-daily">
-          <span class="sym">⛏</span>
+          <span class="sym">⚗</span>
           <span>Daily Dive</span>
         </button>
         <button class="menu-tile" id="nav-codex">
@@ -76,7 +76,7 @@ export function openMenuModal({ currentRoute, onNavigate, onOpenHowToPlay, onOpe
           <span>Settings</span>
         </button>
       </div>
-      <div class="menu-footer-sign">one in a minekrillion.</div>
+      <div class="menu-footer-sign">one in a scikrillion.</div>
     </div>
   `);
 
@@ -101,7 +101,7 @@ export function openHowToPlayModal() {
       <ol class="htp-list">
         <li>
           <span class="htp-num">1</span>
-          <span>Answer the Minecraft prompt before the puffer explodes! Watch the live explosion fuse timer — hosts can customize min/max fuse length, turn time, or switch to classic hidden mode.</span>
+          <span>Answer the science prompt (up to IAL Unit 1) before the puffer explodes! Watch the live explosion fuse timer — hosts can customize min/max fuse length, turn time, or switch to classic hidden mode.</span>
         </li>
         <li>
           <span class="htp-num">2</span>
@@ -124,7 +124,7 @@ export function openSettingsModal({ settings, onChange }) {
     <div class="dialog-box" role="dialog" aria-modal="true" aria-label="Settings">
       <div class="dialog-head">
         <div>
-          <div class="eyebrow">MINEKRILLION</div>
+          <div class="eyebrow">SCIKRILLION</div>
           <h2 class="dialog-title">SETTINGS</h2>
         </div>
         <button class="dialog-close" data-close aria-label="Close">×</button>
@@ -199,7 +199,7 @@ export function openCodexModal() {
     <div class="dialog-box" role="dialog" aria-modal="true" aria-label="Pack Codex" style="width:min(680px, 100%);">
       <div class="dialog-head">
         <div>
-          <div class="eyebrow">${ALL_PROMPTS.length} MINECRAFT CATEGORIES</div>
+          <div class="eyebrow">${ALL_PROMPTS.length} SCIENCE &amp; IAL U1 CATEGORIES</div>
           <h2 class="dialog-title">PACK CODEX</h2>
         </div>
         <button class="dialog-close" data-close aria-label="Close">×</button>

@@ -1,80 +1,134 @@
 import { TIER_META } from '../data/prompts.js';
 
-// Pure UK <-> US orthographic equivalences applied during normalization (accepted as exact).
+// Pure UK <-> US scientific orthographic equivalences applied during normalization (accepted as exact).
 const SPELLING_EQUIV = {
-  grey: 'gray',
-  armour: 'armor',
-  armoured: 'armored',
-  armourer: 'armorer',
-  colour: 'color',
-  coloured: 'colored',
+  aluminium: 'aluminum',
   sulphur: 'sulfur',
+  sulphate: 'sulfate',
+  sulphide: 'sulfide',
+  sulphuric: 'sulfuric',
+  caesium: 'cesium',
+  haemoglobin: 'hemoglobin',
+  oxyhaemoglobin: 'oxyhemoglobin',
+  oesophagus: 'esophagus',
+  foetal: 'fetal',
+  oestrogen: 'estrogen',
+  metre: 'meter',
+  metres: 'meters',
+  centimetre: 'centimeter',
+  millimetre: 'millimeter',
+  kilometre: 'kilometer',
+  micrometre: 'micrometer',
+  nanometre: 'nanometer',
+  litre: 'liter',
+  litres: 'liters',
+  millilitre: 'milliliter',
   centre: 'center',
-  defence: 'defense',
-  customised: 'customized',
-  ax: 'axe'
+  fibre: 'fiber',
+  fibreglass: 'fiberglass',
+  vapour: 'vapor',
+  colour: 'color',
+  odour: 'odor',
+  grey: 'gray',
+  calliper: 'caliper',
+  callipers: 'calipers',
+  ionisation: 'ionization',
+  polarisation: 'polarization',
+  polymerisation: 'polymerization',
+  neutralisation: 'neutralization',
+  crystallisation: 'crystallization',
+  vaporisation: 'vaporization',
+  oxidising: 'oxidizing',
+  ionising: 'ionizing',
+  delocalised: 'delocalized',
+  catalyse: 'catalyze',
+  hydrolyse: 'hydrolyze',
+  behaviour: 'behavior',
+  glycerine: 'glycerin',
+  palaeontology: 'paleontology',
+  haematite: 'hematite',
+  haemolysis: 'hemolysis',
+  leucocyte: 'leukocyte',
+  mould: 'mold',
+  purkyne: 'purkinje'
 };
 
-// Common Minecraft shorthand / typo tokens used ONLY to generate "Did you mean?" hints
+// Common science shorthand / typo tokens used ONLY to generate "Did you mean?" hints
 // (never silently accepted or auto-entered).
 const SHORTHAND_HINTS = {
-  obbi: 'obsidian',
-  obby: 'obsidian',
-  skelly: 'skeleton',
-  skelton: 'skeleton',
-  nethrite: 'netherite',
-  netherrite: 'netherite',
-  dimond: 'diamond',
-  diamnd: 'diamond',
-  prot: 'protection',
-  sharp: 'sharpness',
-  eff: 'efficiency',
-  unb: 'unbreaking',
-  regen: 'regeneration',
-  swift: 'swiftness',
-  axolotol: 'axolotl',
-  prismrine: 'prismarine',
-  shulkr: 'shulker',
-  villger: 'villager',
-  creepr: 'creeper',
-  zombe: 'zombie',
-  endrmn: 'enderman',
-  elytr: 'elytra',
-  tridnt: 'trident',
-  totm: 'totem'
+  mitocondria: 'mitochondria',
+  mitocondrion: 'mitochondrion',
+  photosynthisis: 'photosynthesis',
+  elecron: 'electron',
+  elctron: 'electron',
+  velocty: 'velocity',
+  aceleration: 'acceleration',
+  accelaration: 'acceleration',
+  viscocity: 'viscosity',
+  enthapy: 'enthalpy',
+  isotop: 'isotope',
+  cromosome: 'chromosome',
+  chromosone: 'chromosome',
+  cloroplast: 'chloroplast',
+  cholorplast: 'chloroplast',
+  ribozome: 'ribosome',
+  cytoplsm: 'cytoplasm',
+  gravty: 'gravity',
+  momentm: 'momentum',
+  frecuency: 'frequency',
+  wavelenth: 'wavelength',
+  athrosclerosis: 'atherosclerosis',
+  electronegitivity: 'electronegativity',
+  temp: 'temperature',
+  accel: 'acceleration',
+  conc: 'concentration',
+  thermo: 'thermometer',
+  micro: 'microscope'
 };
 
 const STOPWORDS = new Set(['of', 'the', 'a', 'an', 'o', 'with', 'in', 'on']);
 
 const IRREGULAR_SINGULAR = {
-  wolves: 'wolf',
-  leaves: 'leaf',
-  endermen: 'enderman',
-  pigmen: 'pigman',
-  snowmen: 'snowman',
-  cacti: 'cactus',
+  mitochondria: 'mitochondrion',
+  bacteria: 'bacterium',
+  alveoli: 'alveolus',
+  bronchi: 'bronchus',
+  villi: 'villus',
+  microvilli: 'microvillus',
+  stomata: 'stoma',
+  nuclei: 'nucleus',
+  radii: 'radius',
   fungi: 'fungus',
-  potatoes: 'potato',
-  berries: 'berry',
-  torches: 'torch',
-  fishes: 'fish',
-  pickaxes: 'pickaxe',
-  axes: 'axe',
-  dyes: 'dye',
-  knives: 'knife',
-  elves: 'elf',
-  loaves: 'loaf',
-  beehives: 'beehive',
-  zombies: 'zombie',
-  cookies: 'cookie',
-  pies: 'pie'
+  algae: 'alga',
+  cilia: 'cilium',
+  flagella: 'flagellum',
+  spectra: 'spectrum',
+  phenomena: 'phenomenon',
+  formulae: 'formula',
+  nebulae: 'nebula',
+  gases: 'gas',
+  lenses: 'lens',
+  viruses: 'virus',
+  leaves: 'leaf',
+  arteries: 'artery',
+  capillaries: 'capillary',
+  calories: 'calorie',
+  bodies: 'body',
+  bases: 'base',
+  waves: 'wave',
+  forces: 'force',
+  phases: 'phase',
+  ovaries: 'ovary',
+  testes: 'testis',
+  pili: 'pilus',
+  mycorrhizae: 'mycorrhiza'
 };
 
 export function normalizeAnswer(str) {
   let s = String(str ?? '')
     .toLowerCase()
     .trim()
-    .replace(/^\/+/, '') // /gamemode -> gamemode
+    .replace(/^\/+/, '')
     .replace(/['"`’‘]/g, '')
     .replace(/[-_/.,!?;:()]/g, ' ')
     .replace(/&/g, ' and ')
@@ -103,7 +157,7 @@ function expandShorthandPhrase(norm) {
 function singularize(word) {
   if (IRREGULAR_SINGULAR[word]) return IRREGULAR_SINGULAR[word];
   if (word.length <= 3) return word;
-  if (word.endsWith('us') || word.endsWith('ss')) return word;
+  if (word.endsWith('us') || word.endsWith('ss') || word.endsWith('is') || word.endsWith('cs') || word.endsWith('as')) return word;
   if (word.endsWith('ies') && word.length > 4) return word.slice(0, -3) + 'y';
   if (word.endsWith('es') && /(ches|shes|sses|xes|zes)$/.test(word)) return word.slice(0, -2);
   if (word.endsWith('s')) return word.slice(0, -1);
@@ -277,19 +331,19 @@ export function getSuggestions(promptObj, rawInput, { excludeIds = null, limit =
     if (squashMap.has(expSq)) record(squashMap.get(expSq), 0.02);
   }
 
-  // 2. Space-squashed match ("deep slate" -> "Deepslate", "red stone" -> "Redstone")
+  // 2. Space-squashed match ("young modulus" -> "Young Modulus", "high voltage" -> "HighVoltage")
   const sq = squash(sing);
   if (squashMap.has(sq)) {
     record(squashMap.get(sq), 0.02);
   }
 
-  // 3. Stopword-stripped core match ("totem undying" -> "Totem of Undying", "heart sea" -> "Heart of the Sea")
+  // 3. Stopword-stripped core match ("conservation momentum" -> "Conservation of Momentum", "speed light" -> "Speed of Light")
   const core = corePhrase(norm);
   if (coreMap.has(core)) {
     record(coreMap.get(core), 0.04);
   }
 
-  // 4. Reordered multi-word tokens ("oak dark" -> "Dark Oak", "piglin zombie" -> "Zombified Piglin")
+  // 4. Reordered multi-word tokens ("modulus young" -> "Young Modulus", "cell red blood" -> "Red Blood Cell")
   const srt = sortedPhrase(norm);
   if (srt && sortedMap.has(srt)) {
     record(sortedMap.get(srt), 0.05);
@@ -305,8 +359,8 @@ export function getSuggestions(promptObj, rawInput, { excludeIds = null, limit =
     let maxLen = Math.max(probeSing.length, cand.norm.length);
 
     if (probeSing.length === 4) {
-      // Pure adjacent transposition vs 4-char target (wofl->wolf, irno->iron)
-      // OR distance 1 vs 5-char target sharing the same first letter (blze->blaze, gast->ghast)
+      // Pure adjacent transposition vs 4-char target (zink->zinc, irno->iron)
+      // OR distance 1 vs 5-char target sharing the same first letter (joul->joule, forc->force)
       if (cand.norm.length === 4 && isPureAdjacentTransposition(probeSing, cand.norm)) {
         dist = 1;
         maxLen = 4;
@@ -331,7 +385,7 @@ export function getSuggestions(promptObj, rawInput, { excludeIds = null, limit =
         }
       }
 
-      // Per-token fuzzy match for multi-word phrases ("calibratd sculk senor", "withr skelton")
+      // Per-token fuzzy match for multi-word phrases ("gravitational potentil enrgy")
       if (dist > allowed && inTokens.length >= 2 && inTokens.length === cand.tokens.length) {
         let sumDist = 0;
         let ok = true;

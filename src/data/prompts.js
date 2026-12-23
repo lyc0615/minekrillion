@@ -1,26 +1,26 @@
-import { MOB_PROMPTS } from './prompts-mobs.js';
-import { BLOCK_PROMPTS } from './prompts-blocks.js';
-import { WORLD_PROMPTS } from './prompts-world.js';
-import { TECH_PROMPTS } from './prompts-tech.js';
-import { META_PROMPTS } from './prompts-meta.js';
+import { PHYSICS_PROMPTS } from './prompts-physics.js';
+import { CHEMISTRY_PROMPTS } from './prompts-chemistry.js';
+import { BIOLOGY_PROMPTS } from './prompts-biology.js';
+import { EARTH_PROMPTS } from './prompts-earth.js';
+import { LAB_PROMPTS } from './prompts-lab.js';
 import { CHALLENGE_PROMPTS } from './prompts-challenges.js';
 
 export const PACKS = [
-  { id: 'all', name: 'ALL MINECRAFT', short: 'ALL' },
-  { id: 'mobs', name: 'MOBS & BOSSES', short: 'MOBS' },
-  { id: 'blocks', name: 'BLOCKS & ITEMS', short: 'BLOCKS' },
-  { id: 'world', name: 'BIOMES & WORLD', short: 'WORLD' },
-  { id: 'tech', name: 'MAGIC & TECH', short: 'TECH' },
-  { id: 'meta', name: 'META & MECHANICS', short: 'META' },
-  { id: 'challenges', name: 'CHALLENGES', short: 'CHAL' }
+  { id: 'all',        name: 'ALL SCIENCE',       short: 'ALL' },
+  { id: 'physics',    name: 'PHYSICS · IAL U1',  short: 'PHYS' },
+  { id: 'chemistry',  name: 'CHEM · IAL U1',     short: 'CHEM' },
+  { id: 'biology',    name: 'BIOLOGY · IAL U1',  short: 'BIO' },
+  { id: 'earth',      name: 'EARTH & SPACE',     short: 'EARTH' },
+  { id: 'lab',        name: 'LAB & SCIENTISTS',  short: 'LAB' },
+  { id: 'challenges', name: 'CHALLENGES',        short: 'CHAL' }
 ];
 
 export const ALL_PROMPTS = [
-  ...MOB_PROMPTS,
-  ...BLOCK_PROMPTS,
-  ...WORLD_PROMPTS,
-  ...TECH_PROMPTS,
-  ...META_PROMPTS,
+  ...PHYSICS_PROMPTS,
+  ...CHEMISTRY_PROMPTS,
+  ...BIOLOGY_PROMPTS,
+  ...EARTH_PROMPTS,
+  ...LAB_PROMPTS,
   ...CHALLENGE_PROMPTS
 ];
 

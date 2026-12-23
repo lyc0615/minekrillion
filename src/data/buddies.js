@@ -1,4 +1,4 @@
-// Hand-crafted 16x16 pixel-art Minecraft buddies, pufferfish states, and heart icons.
+// Hand-crafted 16x16 pixel-art Science buddies and pixel heart icons.
 // Rendered as crisp SVG rects with zero external image dependencies.
 
 function matrixToSvg(grid, palette, { className = '', size = null, viewBox = null, label = '' } = {}) {
@@ -30,276 +30,278 @@ function matrixToSvg(grid, palette, { className = '', size = null, viewBox = nul
 
 export const BUDDIES = [
   {
-    id: 'axolotl',
-    name: 'AXOLOTL',
-    tag: 'LUCY',
+    id: 'atom',
+    name: 'ATOM',
+    tag: 'PHYS',
     grid: [
       '................',
-      '..g..........g..',
-      '.ggg..gggg..ggg.',
-      '.gg.pppppppp.gg.',
-      '..gppPPppPPppg..',
-      '.ggppPppppPppgg.',
-      '.ggppkppppkppgg.',
-      '..gppkppppkppg..',
-      '..gppppbbppppg..',
-      '...ppPPppPPpp...',
-      '...pppppppppp...',
-      '....ppSSSSpp....',
-      '....pSSSSSSp....',
-      '.....pp..pp.....',
-      '................',
+      '..cc........pp..',
+      '.c..cc....pp..p.',
+      '.c...cc..pp...p.',
+      '..cc..c..p..pp..',
+      '...cc.cggp.pp...',
+      '....ccgGGgpp....',
+      '.....cgGGgp.....',
+      '.....pgGGgc.....',
+      '....ppgGGgcc....',
+      '...pp.pggc.cc...',
+      '..pp..p..c..cc..',
+      '.p...pp..cc...c.',
+      '.p..pp....cc..c.',
+      '..pp........cc..',
       '................'
     ],
     palette: {
-      g: '#ff6ba9',
-      p: '#ffc2dc',
-      P: '#f29bc0',
-      k: '#1c1026',
-      b: '#e85b8e',
-      S: '#ffe3ef'
+      c: '#4de3ff',
+      p: '#ff5d8f',
+      g: '#d4921e',
+      G: '#ffd166'
     }
   },
   {
-    id: 'puffer',
-    name: 'PUFFER',
-    tag: 'BLOCK',
+    id: 'flask',
+    name: 'FLASK',
+    tag: 'CHEM',
     grid: [
-      '.......ww.......',
-      '....w.yyyy.w....',
-      '...yyyYYYYyyy...',
-      '..yyYYyYYyYYyy..',
-      '.wyYYYyYYyYYYyw.',
-      '..yYYkyYYykYYy..',
-      '..yYkwyYYywkYy..',
-      '..yYYYyppYYYYy..',
-      '.wyYYYppppYYYyw.',
-      '..yyYYYppYYYyy..',
-      '..wwyyyyyyyyww..',
+      '.....wwwwww.....',
+      '......w..w......',
+      '......w..w..c...',
+      '......w..w......',
+      '.....w....w..C..',
+      '.....w.c..w.....',
+      '....w..C...w....',
+      '....w.ggg..w....',
+      '...w.gGGgG..w...',
+      '...w.gGgGGg.w...',
+      '..w.gggggggg.w..',
+      '..w.gGgggGGg.w..',
+      '..w.gggggggg.w..',
+      '..w..GGGGGG..w..',
       '...wwwwwwwwww...',
-      '....w.w..w.w....',
+      '................'
+    ],
+    palette: {
+      w: '#e8f1ff',
+      g: '#259e7a',
+      G: '#6ee7b7',
+      c: '#4de3ff',
+      C: '#c2f9ff'
+    }
+  },
+  {
+    id: 'dna',
+    name: 'HELIX',
+    tag: 'BIO',
+    grid: [
+      '..cc........pp..',
+      '..cC........Pp..',
+      '...cggGGGGggp...',
+      '....cc....pp....',
+      '.....cC..Pp.....',
+      '......ccpp......',
+      '.....pp..cc.....',
+      '....pggggggc....',
+      '...pp......cc...',
+      '..pp........cc..',
+      '...pGggggggGc...',
+      '....pp....cc....',
+      '.....pP..Cc.....',
+      '......ppcc......',
+      '.....cc..pp.....',
+      '....cc....pp....'
+    ],
+    palette: {
+      c: '#4de3ff',
+      C: '#b3f6ff',
+      p: '#ff5d8f',
+      P: '#ffb3cb',
+      g: '#ffd166',
+      G: '#ff9f43'
+    }
+  },
+  {
+    id: 'magnet',
+    name: 'MAGNET',
+    tag: 'FORCE',
+    grid: [
       '................',
+      '..www......www..',
+      '..wWw......wWw..',
+      '..rrr......ccc..',
+      '..rRr......cCc..',
+      '..rrr......ccc..',
+      '..rrr......ccc..',
+      '..rrr......ccc..',
+      '..rrr......ccc..',
+      '..rrr......ccc..',
+      '..rrrr....cccc..',
+      '...rrrr..cccc...',
+      '....rrrrcccc....',
+      '.....rrRRcc.....',
       '................',
       '................'
     ],
     palette: {
       w: '#e8f1ff',
-      y: '#d9a42e',
-      Y: '#f6d155',
-      k: '#0b1424',
-      p: '#b8761d'
+      W: '#a7bad9',
+      r: '#ff4268',
+      R: '#c71f42',
+      c: '#4de3ff',
+      C: '#1f8ea8'
     }
   },
   {
-    id: 'guardian',
-    name: 'GUARDIAN',
-    tag: 'PRISM',
+    id: 'prism',
+    name: 'PRISM',
+    tag: 'LIGHT',
     grid: [
-      '....o......o....',
-      '...o.tttttt.o...',
-      '..t.tTTttTTt.t..',
-      '..ttTttwwttTtt..',
-      '.otTTtwbbwtTTto.',
-      '..tTTtwkKwtTTt..',
-      '..tTTtwbbwtTTt..',
-      '.otTTttwwttTTto.',
-      '..ttTTttttTTtt..',
-      '..t.tTTTTTTt.t..',
-      '...o.ttddtt.o...',
-      '....o..dd..o....',
-      '.......dd.......',
-      '......dddd......',
+      '................',
+      '.......ww.......',
+      '......wccw......',
+      '......wcCw......',
+      '.....wccccw.....',
+      '.....wcccCwrrrr.',
+      'wwwwwwccCccoooo.',
+      '....wcccCccyyyy.',
+      '...wcccCcccgggg.',
+      '...wccCcccccccc.',
+      '..wccCcccccbbbb.',
+      '..wccccccccw....',
+      '.wccccccccccw...',
+      '.wwwwwwwwwwww...',
       '................',
       '................'
     ],
     palette: {
-      t: '#4d8a87',
-      T: '#79b8b0',
-      d: '#2c5c5c',
-      o: '#ff8a3d',
-      w: '#f4f8ff',
-      b: '#ff5d47',
-      k: '#101829',
-      K: '#02050c'
+      w: '#e8f1ff',
+      c: '#183f5c',
+      C: '#4de3ff',
+      r: '#ff5d8f',
+      o: '#ff9f43',
+      y: '#ffd166',
+      g: '#6ee7b7',
+      b: '#4de3ff'
     }
   },
   {
-    id: 'squid',
-    name: 'SQUID',
-    tag: 'OCEAN',
+    id: 'cell',
+    name: 'CELL',
+    tag: 'LIFE',
     grid: [
       '................',
-      '....bbbbbbbb....',
-      '...bBBBBBBBBb...',
-      '...bBbbBBbbBb...',
-      '...bBBBBBBBBb...',
-      '...bBBkBBkBBb...',
-      '...bBkwBBwkBb...',
-      '...bBBdBBdBBb...',
-      '...bBBBBBBBBb...',
-      '....bbbbbbbb....',
-      '...bd.bd.db.db..',
-      '...bd.bd.db.db..',
-      '...bb.bd.db.bb..',
-      '...d..bb.bb..d..',
-      '......d...d.....',
+      '....gggggggg....',
+      '..ggGGGGGGGGgg..',
+      '.gGGgGGGGGGgGGg.',
+      '.gGggGGppGGggGg.',
+      'gGGgGGpPPpGGcGGg',
+      'gGGGGgpPPpgGCcGg',
+      'gGGyGGpPPpGGcGGg',
+      'gGyYGGgppgGGGGGg',
+      'gGGyGGGGGGGGgGGg',
+      '.gGGGGGggGGGGg..',
+      '.gGGccGGGGGGgG..',
+      '..ggGGgGGgGGgg..',
+      '....gggggggg....',
+      '................',
       '................'
     ],
     palette: {
-      b: '#2c4c78',
-      B: '#486fa0',
-      d: '#1a2f4f',
-      k: '#0b111e',
-      w: '#d8ebff'
+      g: '#1e6b4f',
+      G: '#3ab88a',
+      p: '#ff5d8f',
+      P: '#ffd1dc',
+      c: '#4de3ff',
+      C: '#c2f9ff',
+      y: '#ff9f43',
+      Y: '#ffd166'
     }
   },
   {
-    id: 'glow_squid',
-    name: 'GLOW SQUID',
-    tag: 'CAVE',
-    grid: [
-      '................',
-      '....cccccccc....',
-      '...cCLCCCCLCc...',
-      '...cCCcCCcCCc...',
-      '...cCCLLLLCCc...',
-      '...cCCkCCkCCc...',
-      '...cCkwCCwkCc...',
-      '...cCLLCCLLCc...',
-      '...cCCCCCCCCc...',
-      '....ccLccLcc....',
-      '...cd.cd.dc.dc..',
-      '...cd.cL.Lc.dc..',
-      '...cc.cd.dc.cc..',
-      '...L..cc.cc..L..',
-      '......d...d.....',
-      '................'
-    ],
-    palette: {
-      c: '#259eb0',
-      C: '#3cd8e8',
-      L: '#9dfcff',
-      d: '#166375',
-      k: '#041a24',
-      w: '#ffffff'
-    }
-  },
-  {
-    id: 'turtle',
-    name: 'TURTLE',
-    tag: 'REEF',
+    id: 'planet',
+    name: 'SATURN',
+    tag: 'SPACE',
     grid: [
       '................',
       '................',
       '.....gggggg.....',
-      '....gGGggGGg....',
-      '...gGGggggGGg...',
-      '..ggGggggggGgg..',
-      '.gGgGggssggGgGg.',
-      '..gg.gsGGsg.gg..',
-      '.....gskksg.....',
-      '....gssGGssg....',
-      '....gssssssg....',
-      '.....gg..gg.....',
-      '................',
+      '...ggGGGGGGgg...',
+      '...goooooooog.cc',
+      '..gGGGGGGGGggccc',
+      '..gGGyyyyGGgccc.',
+      '.cggGGGGGGgccc..',
+      'ccggoooooogcc...',
+      'cccgGGGGGgcc....',
+      '.ccggggggcc.....',
+      '..ccggggcc......',
+      '...cccccc.......',
       '................',
       '................',
       '................'
     ],
     palette: {
-      g: '#2e6f33',
-      G: '#4ea846',
-      s: '#76c959',
-      k: '#0a140d'
+      g: '#c7841e',
+      G: '#ffd166',
+      o: '#ff9f43',
+      y: '#fff0b3',
+      c: '#4de3ff'
     }
   },
   {
-    id: 'creeper',
-    name: 'CREEPER',
-    tag: 'BOOM',
+    id: 'scope',
+    name: 'SCOPE',
+    tag: 'LAB',
     grid: [
-      '................',
-      '..gggggggggggg..',
-      '..gGggGggGggGg..',
-      '..gGGggggGGgGg..',
-      '..gGkkkggkkkGg..',
-      '..gGkkkggkkkGg..',
-      '..ggkkkggkkkgg..',
-      '..gGGggkkggGGg..',
-      '..gGggkkkkggGg..',
-      '..ggGgkkkkggGg..',
-      '..gGggkggkggGg..',
-      '..gggggggggggg..',
-      '..gGGgGggGGggg..',
-      '..gggggggggggg..',
-      '................',
+      '........cc......',
+      '.......cCCc.....',
+      '......cCCc......',
+      '......cCCc......',
+      '.....cCCCc..ww..',
+      '.....cCCCc...ww.',
+      '....cCCc.ww...w.',
+      '....ccc...ww..w.',
+      '..........ww..w.',
+      '...wwwwww..w.ww.',
+      '....cCCc...www..',
+      '.....gg...wwww..',
+      '.........wwwww..',
+      '..wwwwwwwwwwww..',
+      '..dddddddddddd..',
       '................'
     ],
     palette: {
-      g: '#41a33f',
-      G: '#67d156',
-      k: '#0e170e'
+      c: '#259eb0',
+      C: '#4de3ff',
+      w: '#e8f1ff',
+      d: '#4f6d94',
+      g: '#6ee7b7'
     }
   },
   {
-    id: 'enderman',
-    name: 'ENDERMAN',
-    tag: 'VOID',
+    id: 'volt',
+    name: 'VOLT',
+    tag: 'ION',
     grid: [
       '................',
-      '..kkkkkkkkkkkk..',
-      '..kddddkddkddk..',
-      '..kdkkkkkkdkkk..',
-      '..kddddkddkddk..',
-      '..kmmwMkkMwmkk..',
-      '..kmmMMkkMMmkk..',
-      '..kdkkkkkkdkkk..',
-      '..kkddddddddkk..',
-      '..kdkkddddkkdk..',
-      '..kkkkkkkkkkkk..',
-      '..kdkdkddkdkdk..',
-      '..kkkkkkkkkkkk..',
-      '................',
-      '................',
+      '........gggggg..',
+      '.......gGGGGGg..',
+      '......gGGGGgg...',
+      '.....gGGGGg.....',
+      '....gGGGGg......',
+      '...gGGGGGGGGgg..',
+      '..gGGGGGGGGGGg..',
+      '.......gGGGGg...',
+      '......gGGGGg....',
+      '.....gGGGgg.....',
+      '....gGGgg.......',
+      '...gGgg.........',
+      '..ggg...........',
+      '..c.............',
       '................'
     ],
     palette: {
-      k: '#0f0f17',
-      d: '#1e1e2b',
-      m: '#4de3ff',
-      M: '#ff5d8f',
-      w: '#e8f1ff'
-    }
-  },
-  {
-    id: 'warden',
-    name: 'WARDEN',
-    tag: 'SCULK',
-    grid: [
-      'cc............cc',
-      '.cc..tttttt..cc.',
-      '..ctttTTTTtttc..',
-      '.ccttTTTTTTttcc.',
-      '...ttddTTddtt...',
-      '...ttDDDDDDtt...',
-      '..tttddddddttt..',
-      '..tTTtcccctTTt..',
-      '..tTTtcCCctTTt..',
-      '..tttccCCccttt..',
-      '...tttccccTTT...',
-      '...ttTtdTTttT...',
-      '...ttt.tt.ttt...',
-      '....tt....tt....',
-      '................',
-      '................'
-    ],
-    palette: {
-      t: '#0f2c38',
-      T: '#1a4957',
-      d: '#071821',
-      D: '#246673',
-      c: '#4de3ff',
-      C: '#c2f9ff'
+      g: '#ff9f43',
+      G: '#ffd166',
+      c: '#4de3ff'
     }
   }
 ];
@@ -315,139 +317,7 @@ export function renderBuddySvg(buddyId, size = 40, className = '') {
   });
 }
 
-// 4 Minecraft Pufferfish states: sleep (lobby), calm (stage 1), half (stage 2), full (stage 3 angry spiky)
-const PUFFER_GRIDS = {
-  sleep: {
-    grid: [
-      '................',
-      '................',
-      '................',
-      '................',
-      '......yyyy......',
-      '....yyyyyyyy....',
-      '...yyYYYYYYyy...',
-      '..tyYkkYYkkYyt..',
-      '..tyYYYYppYYyt..',
-      '...yyyyyyyyyy...',
-      '...ttsssssstt...',
-      '....ttssssTt....',
-      '................',
-      '................',
-      '................',
-      '................'
-    ],
-    palette: {
-      y: '#d49d2a',
-      Y: '#f6cf57',
-      t: '#8b6a2c',
-      s: '#f2e8cf',
-      T: '#cfc09e',
-      k: '#1c1812',
-      p: '#c97828'
-    }
-  },
-  calm: {
-    grid: [
-      '................',
-      '................',
-      '.......ww.......',
-      '.....yyyyyy.....',
-      '....yYYYYYYy....',
-      '..wyyYYyyYYyyw..',
-      '..tyYkwYYwkYyt..',
-      '..tyYkkYYkkYyt..',
-      '..tyYYYppYYYyt..',
-      '...yYYssssYYy...',
-      '...twsssssswt...',
-      '....ttssssTt....',
-      '.....ww..ww.....',
-      '................',
-      '................',
-      '................'
-    ],
-    palette: {
-      w: '#e8f1ff',
-      y: '#d9a42e',
-      Y: '#f6d155',
-      t: '#967028',
-      s: '#f4ebd2',
-      T: '#d4c39b',
-      k: '#09111f',
-      p: '#e08926'
-    }
-  },
-  half: {
-    grid: [
-      '.....w....w.....',
-      '...w..yyyy..w...',
-      '..w.yyYYYYyy.w..',
-      '..yyyYYyyYYyyy..',
-      '.wyyYYYYYYYYyyw.',
-      '..yYYkwYYwkYYy..',
-      '.wyYYkkYYkkYYyw.',
-      '..yYYYppppYYYy..',
-      '.wyyYYssssYYyyw.',
-      '..yyYYssssYYyy..',
-      '..wyyssssssyyw..',
-      '...twyssssywt...',
-      '....w.w..w.w....',
-      '................',
-      '................',
-      '................'
-    ],
-    palette: {
-      w: '#fff5d6',
-      y: '#db9b25',
-      Y: '#ffdb59',
-      t: '#8f621e',
-      s: '#faefd4',
-      k: '#09111f',
-      p: '#ff6f3c'
-    }
-  },
-  full: {
-    grid: [
-      '..w...w..w...w..',
-      '.w.w.yyyyyy.w.w.',
-      '..yyyyYYYYyyyy..',
-      'w.yyYYrYYrYYyy.w',
-      '.yyyYrkYYkrYyyy.',
-      'wyyYrrkYYkrrYyyw',
-      '.yyYYYrppYYYyy..',
-      'wyyYYppPPppYYyyw',
-      '.yyYYppPPppYYyy.',
-      'wyyYYYppppYYYyyw',
-      '.yyyssssssssyyy.',
-      'w.yyssSssSssyy.w',
-      '..wyyyssssyyyw..',
-      '.w..w.yyyy.w..w.',
-      '..w...w..w...w..',
-      '................'
-    ],
-    palette: {
-      w: '#ffffff',
-      y: '#d9761c',
-      Y: '#ffc43d',
-      r: '#ff4268',
-      k: '#050a14',
-      p: '#ff5d8f',
-      P: '#7d1d3c',
-      s: '#fff2cf',
-      S: '#e0c690'
-    }
-  }
-};
-
-export function renderPufferSvg(state = 'sleep', size = 128, className = '') {
-  const def = PUFFER_GRIDS[state] || PUFFER_GRIDS.sleep;
-  return matrixToSvg(def.grid, def.palette, {
-    size,
-    className: `pixel-sprite puffer-svg ${className}`.trim(),
-    label: `Minecraft Pufferfish (${state})`
-  });
-}
-
-// Minecraft-style pixel hearts (9x9 grid)
+// Pixel hearts (9x9 grid)
 const HEART_GRIDS = {
   full: {
     grid: [

@@ -1,18 +1,18 @@
 import { ALL_PROMPTS, PROMPT_MAP, TIER_META } from '../data/prompts.js';
 import { matchAnswer } from './matcher.js';
 
-const DAILY_STORAGE_KEY = 'minekrillion_daily_history';
+const DAILY_STORAGE_KEY = 'scikrillion_daily_history';
 
 export const TIER_ORDER = ['krillion', 'deepcut', 'rare', 'schooler', 'tooclever', 'plankton'];
 
 export const TIER_FLAVOR = {
   miss:      'No hit — you stayed floating on the surface.',
-  plankton:  'Safe & obvious! Everyone had that one on the hotbar.',
-  tooclever: 'Cheeky pick — turns out plenty of miners think alike!',
+  plankton:  'Safe & textbook! Everyone had that one in their notes.',
+  tooclever: 'Cheeky pick — turns out plenty of scientists think alike!',
   schooler:  'Solid dive past the shallow reef.',
-  rare:      'Nice cut! Most players missed that one.',
-  deepcut:   'Deep cut! Straight through the deepslate!',
-  krillion:  'ONE IN A KRILLION! Pure bedrock legend!'
+  rare:      'Nice cut! Most students missed that one.',
+  deepcut:   'Deep cut! Straight into the abyssal lab!',
+  krillion:  'ONE IN A KRILLION! Nobel-worthy legend!'
 };
 
 function hashString(str) {
@@ -50,7 +50,7 @@ export function getDiveNumber(dateKey = getTodayKey()) {
 }
 
 export function getDailyPrompts(dateKey = getTodayKey()) {
-  const rng = mulberry32(hashString(`minekrillion-daily-${dateKey}`));
+  const rng = mulberry32(hashString(`scikrillion-daily-${dateKey}`));
   const pool = [...ALL_PROMPTS];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -60,11 +60,11 @@ export function getDailyPrompts(dateKey = getTodayKey()) {
 }
 
 export function getDepthBand(totalPoints) {
-  if (totalPoints >= 480) return { label: 'ONE IN A KRILLION', zone: 'BEDROCK VOID' };
-  if (totalPoints >= 360) return { label: 'DEEP CUT DIVER',    zone: 'DEEPSLATE LAYER' };
-  if (totalPoints >= 240) return { label: 'RARE EXPLORER',     zone: 'IRON CAVES' };
-  if (totalPoints >= 140) return { label: 'SCHOOLER',          zone: 'STONE DEPTHS' };
-  return                         { label: 'PLANKTON',          zone: 'GRASS SURFACE' };
+  if (totalPoints >= 480) return { label: 'ONE IN A KRILLION', zone: 'HADAL TRENCH' };
+  if (totalPoints >= 360) return { label: 'DEEP CUT DIVER',    zone: 'ABYSSAL PLAIN' };
+  if (totalPoints >= 240) return { label: 'RARE EXPLORER',     zone: 'MIDNIGHT ZONE' };
+  if (totalPoints >= 140) return { label: 'SCHOOLER',          zone: 'TWILIGHT ZONE' };
+  return                         { label: 'PLANKTON',          zone: 'SUNLIGHT ZONE' };
 }
 
 export function groupAnswersByTier(promptObj) {
@@ -106,7 +106,7 @@ export function buildDailyShareCard(dateKey, results, totalPoints) {
   const meters = totalPoints * 10;
   const emojis = results.map(r => TIER_META[r.tier]?.badge || '⬜').join('');
   const band = getDepthBand(totalPoints);
-  return `MineKrillion #${num} · ${meters}m (${totalPoints} pts)\n${emojis}\n${band.label} · ${band.zone}`;
+  return `SciKrillion #${num} · ${meters}m (${totalPoints} pts)\n${emojis}\n${band.label} · ${band.zone}`;
 }
 
 export function makeDailyMiss(rawInput = '') {

@@ -1,6 +1,6 @@
 // Full-screen low-res pixel canvas rendering:
-// - 'reef' theme: Minecraft Ocean Monument & Coral Reef arena (mirrors krillion.io/party)
-// - 'surface' theme: Blocky daytime sky, pixel clouds, oak boat silhouette & deep ocean (mirrors krillion.io/)
+// - 'reef' theme: Abyssal underwater research dome, sonar arena ring, beacons & kelp (mirrors krillion.io/party)
+// - 'surface' theme: Bright daytime sky, pixel clouds, ocean research vessel & deep sea (mirrors krillion.io/)
 
 export class BackgroundCanvas {
   constructor(canvas) {
@@ -21,7 +21,7 @@ export class BackgroundCanvas {
   }
 
   initProps() {
-    this.bubbles = Array.from({ length: 34 }, (_, i) => ({
+    this.bubbles = Array.from({ length: 36 }, (_, i) => ({
       x: (i * 41 + 17) % 320,
       y: (i * 29) % 180,
       speed: 0.14 + (i % 5) * 0.05,
@@ -106,9 +106,9 @@ export class BackgroundCanvas {
     const W = this.pxW;
     const H = this.pxH;
 
-    // Deep abyss to teal ocean monument water gradient (stepped pixel bands)
+    // Deep abyss to teal ocean lab water gradient (stepped pixel bands)
     const bands = [
-      '#061121', '#07172b', '#091f38', '#0a2644', '#0c2e4f',
+      '#050e1c', '#07162a', '#091f38', '#0a2644', '#0c2e4f',
       '#0e3657', '#0f3c5c', '#0b2d47', '#081f33', '#051221'
     ];
     const bandH = Math.ceil(H / bands.length);
@@ -116,6 +116,15 @@ export class BackgroundCanvas {
       ctx.fillStyle = col;
       ctx.fillRect(0, i * bandH, W, bandH + 1);
     });
+
+    // Subtle sonar telemetry grid in deep water
+    ctx.fillStyle = 'rgba(77, 227, 255, 0.032)';
+    for (let gx = 0; gx < W; gx += 24) {
+      ctx.fillRect(gx, 0, 1, H - 44);
+    }
+    for (let gy = 16; gy < H - 44; gy += 24) {
+      ctx.fillRect(0, gy, W, 1);
+    }
 
     // Overhead underwater sunbeams swaying gently
     const beamCount = 5;
@@ -132,27 +141,41 @@ export class BackgroundCanvas {
       ctx.fill();
     }
 
-    // Distant Ocean Monument silhouette in the background
+    // Distant Abyssal Research Lab Dome silhouette
     const cx = Math.floor(W / 2);
-    const monY = H - 72;
-    ctx.fillStyle = '#092438';
-    ctx.fillRect(cx - 56, monY + 10, 112, 42);
-    ctx.fillRect(cx - 42, monY + 2, 84, 12);
-    ctx.fillRect(cx - 26, monY - 8, 52, 12);
-    ctx.fillRect(cx - 10, monY - 14, 20, 8);
-    // Monument pillars
-    ctx.fillStyle = '#0c3048';
-    for (let px = -50; px <= 46; px += 16) {
-      ctx.fillRect(cx + px, monY + 10, 6, 40);
-    }
-    // Glowing sea lanterns in monument
-    ctx.fillStyle = 'rgba(130, 245, 255, 0.35)';
-    ctx.fillRect(cx - 3, monY - 8, 6, 4);
-    ctx.fillRect(cx - 24, monY + 18, 4, 4);
-    ctx.fillRect(cx + 20, monY + 18, 4, 4);
-
-    // Sandy/prismarine arena floor
     const floorY = H - 46;
+    const pulse = 0.65 + Math.sin(t * 2.2) * 0.2;
+
+    ctx.fillStyle = '#082033';
+    // Side lab wings
+    ctx.fillRect(cx - 58, floorY - 16, 20, 18);
+    ctx.fillRect(cx + 38, floorY - 16, 20, 18);
+    // Curved stepped dome
+    ctx.fillRect(cx - 40, floorY - 22, 80, 24);
+    ctx.fillRect(cx - 34, floorY - 30, 68, 10);
+    ctx.fillRect(cx - 26, floorY - 36, 52, 8);
+    ctx.fillRect(cx - 16, floorY - 40, 32, 6);
+    // Research antenna spire
+    ctx.fillStyle = '#0e3652';
+    ctx.fillRect(cx - 1, floorY - 52, 2, 12);
+    ctx.fillStyle = `rgba(255, 93, 143, ${0.4 + Math.sin(t * 3.1) * 0.35})`;
+    ctx.fillRect(cx - 1, floorY - 54, 2, 2);
+
+    // Subtle dome rib highlights
+    ctx.fillStyle = '#0c3048';
+    ctx.fillRect(cx - 22, floorY - 34, 2, 34);
+    ctx.fillRect(cx + 20, floorY - 34, 2, 34);
+
+    // Glowing cyan observation portholes on dome & wings
+    ctx.fillStyle = `rgba(110, 231, 255, ${pulse * 0.55})`;
+    for (const px of [-28, -14, -2, 10, 24]) {
+      ctx.fillRect(cx + px, floorY - 14, 5, 5);
+    }
+    ctx.fillStyle = `rgba(77, 227, 255, ${pulse * 0.42})`;
+    ctx.fillRect(cx - 50, floorY - 10, 6, 4);
+    ctx.fillRect(cx + 44, floorY - 10, 6, 4);
+
+    // Abyssal floor
     ctx.fillStyle = '#0e2838';
     ctx.fillRect(0, floorY, W, 46);
     ctx.fillStyle = '#14384a';
@@ -160,13 +183,16 @@ export class BackgroundCanvas {
     ctx.fillStyle = '#0b1e2b';
     ctx.fillRect(0, floorY + 18, W, 28);
 
-    // Textured floor pixel arena spotlight (like krillion.io/party arena ring)
+    // Subtle glowing sonar arena ring on floor
     ctx.fillStyle = 'rgba(77, 227, 255, 0.08)';
-    ctx.fillRect(cx - 56, floorY + 6, 112, 22);
+    ctx.fillRect(cx - 58, floorY + 6, 116, 22);
     ctx.fillStyle = 'rgba(77, 227, 255, 0.14)';
-    ctx.fillRect(cx - 36, floorY + 10, 72, 14);
+    ctx.fillRect(cx - 38, floorY + 10, 76, 14);
+    const sonarW = Math.floor(24 + ((t * 18) % 52));
+    ctx.fillStyle = `rgba(77, 227, 255, ${Math.max(0, 0.16 - sonarW * 0.002)})`;
+    ctx.fillRect(cx - sonarW, floorY + 16, sonarW * 2, 1);
 
-    // Scattered prismarine & sand pixels
+    // Scattered seabed sand pixels
     for (const s of this.sandTiles) {
       const sx = Math.floor((s.x / 320) * W);
       const sy = Math.min(H - 2, Math.floor((s.y / 180) * H));
@@ -176,11 +202,11 @@ export class BackgroundCanvas {
       }
     }
 
-    // Left & right foreground prismarine ruins pillars + glowing sea lanterns
-    this.drawPillar(ctx, 10, floorY - 38, 18, 44);
-    this.drawPillar(ctx, 28, floorY - 18, 14, 24);
-    this.drawPillar(ctx, W - 28, floorY - 42, 18, 48);
-    this.drawPillar(ctx, W - 44, floorY - 22, 14, 28);
+    // Left & right foreground lab beacon pillars + hydro-vent tubes
+    this.drawBeaconPillar(ctx, 10, floorY - 38, 16, 44, pulse);
+    this.drawBeaconPillar(ctx, 28, floorY - 18, 12, 24, pulse * 0.8);
+    this.drawBeaconPillar(ctx, W - 26, floorY - 42, 16, 48, pulse);
+    this.drawBeaconPillar(ctx, W - 40, floorY - 22, 12, 28, pulse * 0.8);
 
     // Swaying pixel kelp stalks flanking edges
     const kelpSpots = [4, 24, 48, 66, W - 66, W - 48, W - 22, W - 6];
@@ -197,18 +223,13 @@ export class BackgroundCanvas {
       }
     });
 
-    // Pixel Coral Clusters (tube coral pink, brain coral cyan, fire coral amber)
+    // Deep reef coral clusters (magenta, cyan, amber)
     this.drawCoral(ctx, 36, floorY + 6, '#b83c6b', '#ff5d8f');
     this.drawCoral(ctx, 56, floorY + 12, '#1f6f8a', '#4de3ff');
     this.drawCoral(ctx, W - 58, floorY + 10, '#a6581e', '#ff9f43');
     this.drawCoral(ctx, W - 38, floorY + 16, '#b83c6b', '#ff5d8f');
     this.drawCoral(ctx, 84, floorY + 18, '#1e6378', '#4de3ff');
     this.drawCoral(ctx, W - 86, floorY + 20, '#967622', '#ffd166');
-
-    // Sea lantern subtle blocks
-    const pulse = 0.72 + Math.sin(t * 2.2) * 0.16;
-    this.drawSeaLantern(ctx, 16, floorY - 24, pulse);
-    this.drawSeaLantern(ctx, W - 22, floorY - 28, pulse);
 
     // Rising pixel air bubbles
     for (const b of this.bubbles) {
@@ -229,26 +250,22 @@ export class BackgroundCanvas {
     ctx.fillRect(0, H - 36, W, 36);
   }
 
-  drawPillar(ctx, x, y, w, h) {
+  drawBeaconPillar(ctx, x, y, w, h, pulse) {
     ctx.fillStyle = '#0e2c3b';
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = '#184457';
-    ctx.fillRect(x, y, w, 4);
+    ctx.fillRect(x, y, w, 3);
     ctx.fillRect(x + 2, y, 2, h);
-    // Brick seams
+    // Steel plate seams
     ctx.fillStyle = '#071924';
     for (let by = y + 8; by < y + h; by += 8) {
       ctx.fillRect(x, by, w, 1);
     }
-  }
-
-  drawSeaLantern(ctx, x, y, pulse) {
+    // Glowing lab beacon strip
     ctx.fillStyle = '#1d4d5e';
-    ctx.fillRect(x, y, 6, 6);
+    ctx.fillRect(x + Math.floor(w / 2) - 2, y + 10, 4, 6);
     ctx.fillStyle = `rgba(140, 246, 255, ${pulse})`;
-    ctx.fillRect(x + 1, y + 1, 4, 4);
-    ctx.fillStyle = `rgba(232, 251, 255, ${pulse})`;
-    ctx.fillRect(x + 2, y + 2, 2, 2);
+    ctx.fillRect(x + Math.floor(w / 2) - 1, y + 11, 2, 4);
   }
 
   drawCoral(ctx, x, y, dark, bright) {
@@ -268,7 +285,7 @@ export class BackgroundCanvas {
     const H = this.pxH;
     const horizon = Math.floor(H * 0.48);
 
-    // Blocky daytime sky gradient
+    // Crisp daytime sky gradient
     const sky = ['#7ec8e8', '#95d6ef', '#aee3f5', '#c8eef9', '#dcf5fc'];
     const band = Math.ceil(horizon / sky.length);
     sky.forEach((c, i) => {
@@ -276,13 +293,13 @@ export class BackgroundCanvas {
       ctx.fillRect(0, i * band, W, band + 1);
     });
 
-    // Warm square Minecraft sun
+    // Warm square pixel sun
     ctx.fillStyle = 'rgba(255, 248, 196, 0.4)';
     ctx.fillRect(W - 46, 8, 28, 28);
     ctx.fillStyle = '#fff5bd';
     ctx.fillRect(W - 40, 14, 16, 16);
 
-    // Drifting Minecraft blocky clouds
+    // Drifting pixel clouds
     ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     for (const cl of this.clouds) {
       const cx = (((cl.x + t * 4) % (W + cl.w + 20)) - cl.w) | 0;
@@ -292,17 +309,31 @@ export class BackgroundCanvas {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     }
 
-    // Minecraft Oak Boat silhouette bobbing on horizon
+    // Ocean research vessel silhouette bobbing on horizon
     const bob = Math.round(Math.sin(t * 2) * 1.5);
     const bx = Math.floor(W * 0.24);
     const by = horizon - 8 + bob;
+    // Hull
     ctx.fillStyle = '#0f1d2e';
-    ctx.fillRect(bx, by + 5, 28, 5);
-    ctx.fillRect(bx - 3, by + 3, 34, 3);
-    ctx.fillRect(bx + 12, by - 9, 2, 14);
+    ctx.fillRect(bx, by + 5, 36, 5);
+    ctx.fillRect(bx - 3, by + 2, 42, 4);
+    // Research bridge & cabin
+    ctx.fillStyle = '#1b3050';
+    ctx.fillRect(bx + 8, by - 5, 16, 7);
+    ctx.fillStyle = '#4de3ff';
+    ctx.fillRect(bx + 11, by - 3, 4, 2);
+    ctx.fillRect(bx + 17, by - 3, 4, 2);
+    // Radar mast & pennant
+    ctx.fillStyle = '#0f1d2e';
+    ctx.fillRect(bx + 15, by - 13, 2, 8);
     ctx.fillStyle = '#ff5d8f';
-    ctx.fillRect(bx + 14, by - 9, 10, 6);
-    ctx.fillRect(bx + 24, by - 8, 2, 4);
+    ctx.fillRect(bx + 17, by - 13, 8, 3);
+    ctx.fillStyle = '#4de3ff';
+    ctx.fillRect(bx + 25, by - 12, 2, 2);
+    // Rear crane gantry
+    ctx.fillStyle = '#0f1d2e';
+    ctx.fillRect(bx + 29, by - 4, 2, 6);
+    ctx.fillRect(bx + 29, by - 5, 7, 2);
 
     // Deep abyss ocean below horizon
     const ocean = ['#143d59', '#0e2c45', '#091f34', '#061324', '#050a14', '#040811'];

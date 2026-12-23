@@ -12,13 +12,13 @@ const TABLE_SIZES = [
 ];
 
 const PRACTICE_TABLES = [
-  { code: 'CREP', host: 'Overworld Duel',  pack: 'mobs',       max: 2, info: '1v1 · Mobs & Bosses' },
-  { code: 'BLCK', host: 'Builder Arena',   pack: 'blocks',     max: 4, info: '4P · Blocks & Items' },
-  { code: 'ENDR', host: 'All Minecraft',   pack: 'all',        max: 6, info: '6P · Classic Mix' },
-  { code: 'REDX', host: 'Redstone Lab',    pack: 'tech',       max: 4, info: '4P · Magic & Tech' },
-  { code: 'CMND', host: 'Command Room',    pack: 'meta',       max: 6, info: '6P · Meta & Rules' },
-  { code: 'CHAL', host: 'Color Rush',      pack: 'challenges', max: 6, info: '6P · Challenges' },
-  { code: 'OCEN', host: 'Biome Reef',      pack: 'world',      max: 6, info: '6P · Biomes & World' }
+  { code: 'PHYS', host: 'IAL Physics U1',  pack: 'physics',    max: 4, info: '4P · Physics Unit 1' },
+  { code: 'CHEM', host: 'IAL Chem U1',     pack: 'chemistry',  max: 4, info: '4P · Chemistry Unit 1' },
+  { code: 'BIOL', host: 'IAL Biology U1',  pack: 'biology',    max: 4, info: '4P · Biology Unit 1' },
+  { code: 'SCIE', host: 'All Science Mix', pack: 'all',        max: 6, info: '6P · General & IAL U1' },
+  { code: 'ERTH', host: 'Earth & Space',   pack: 'earth',      max: 6, info: '6P · Earth & Space' },
+  { code: 'LABX', host: 'Lab & Scientists',pack: 'lab',        max: 6, info: '6P · Lab & Scientists' },
+  { code: 'CHAL', host: 'Science Twists',  pack: 'challenges', max: 6, info: '6P · Challenges' }
 ];
 
 export function renderLobbyView(container, {
@@ -87,11 +87,11 @@ export function renderLobbyView(container, {
   container.innerHTML = `
     <main class="pf-lobby-page">
       <header class="pf-lobby-hero">
-        <div class="eyebrow">M · I · N · E · K · R · I · L · L · I · O · N</div>
+        <div class="eyebrow">S · C · I · K · R · I · L · L · I · O · N</div>
         <h1 class="ds-title">PUFFER PARTY</h1>
         <p class="pf-lobby-tagline">pass the puffer · don't let it pop on you</p>
         <p class="pf-lobby-subtitle">
-          Minecraft multiplayer category trivia. Name a rare mob, block, or biome and pass the puffer before it pops. Last one floating wins.
+          General Science multiplayer trivia up to IAL Unit 1. Name a rare element, law, or organelle and pass the puffer before it pops. Last one floating wins.
         </p>
       </header>
 
@@ -125,7 +125,7 @@ export function renderLobbyView(container, {
             <div class="pf-err" id="name-err">${nameError}</div>
 
             <div class="field-label" style="margin-top:8px;">YOUR BUDDY</div>
-            <div class="pf-keys" role="radiogroup" aria-label="Minecraft buddy">
+            <div class="pf-keys" role="radiogroup" aria-label="Science buddy">
               ${BUDDIES.map(b => `
                 <button
                   type="button"
@@ -195,7 +195,7 @@ export function renderLobbyView(container, {
                 id="join-code-input"
                 class="ds-input ds-input--code"
                 maxlength="4"
-                placeholder="KRLP"
+                placeholder="ATOM"
                 value="${inviteCode ? escapeHtml(inviteCode) : ''}"
                 aria-label="4-letter room code"
               />
@@ -205,10 +205,10 @@ export function renderLobbyView(container, {
           </section>
         </div>
 
-        <!-- CENTER COLUMN: Sleeping Minecraft Pufferfish -->
+        <!-- CENTER COLUMN: Sleeping Custom Puffer -->
         <div class="pf-center-stage">
           ${renderPufferStage({ mode: 'sleep', size: 176 })}
-          <div class="pf-center-hint">${ALL_PROMPTS.length} minecraft categories · ${TOTAL_ANSWERS.toLocaleString()}+ answers</div>
+          <div class="pf-center-hint">${ALL_PROMPTS.length} science categories · ${TOTAL_ANSWERS.toLocaleString()}+ answers</div>
           <div class="pf-center-pills">
             <span class="meta-pill meta-pill--cyan">NO SIGN-UP</span>
             <span class="meta-pill">2–16 PLAYERS</span>
@@ -234,7 +234,7 @@ export function renderLobbyView(container, {
       </div>
 
       <footer class="pf-lobby-footer">
-        <span>MINEKRILLION · ONE IN A KRILLION</span>
+        <span>SCIKRILLION · GENERAL SCIENCE TO IAL UNIT 1</span>
         <span>·</span>
         <span>SHARE A 4-LETTER CODE OR INVITE LINK TO PLAY ONLINE</span>
       </footer>

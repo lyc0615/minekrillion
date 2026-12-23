@@ -402,13 +402,29 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     if (count === 1) {
       return [{ left: 50, top: 18 }];
     }
+    if (count === 4) {
+      return Array.from({ length: 4 }, (_, i) => {
+        const angle = (Math.PI * 2 * i) / 4 - (Math.PI * 3) / 4;
+        return {
+          left: 50 + Math.cos(angle) * 37,
+          top: 50 + Math.sin(angle) * 35
+        };
+      });
+    }
+    if (count === 6) {
+      return Array.from({ length: 6 }, (_, i) => {
+        const angle = (Math.PI * 2 * i) / 6 - (Math.PI * 2) / 3;
+        return {
+          left: 50 + Math.cos(angle) * 40,
+          top: 50 + Math.sin(angle) * 38
+        };
+      });
+    }
     return Array.from({ length: count }, (_, i) => {
       const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
-      const rx = count <= 4 ? 37 : 40;
-      const ry = count <= 4 ? 36 : 39;
       return {
-        left: 50 + Math.cos(angle) * rx,
-        top: 50 + Math.sin(angle) * ry
+        left: 50 + Math.cos(angle) * 40,
+        top: 50 + Math.sin(angle) * 38
       };
     });
   };
@@ -437,7 +453,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
       }
     }
 
-    const packLabel = state.prompt?.pack ? state.prompt.pack.toUpperCase() : 'MINECRAFT';
+    const packLabel = state.prompt?.pack ? state.prompt.pack.toUpperCase() : 'SCIENCE';
     const isPopped = state.phase === 'recap';
 
     const existingInput = container.querySelector('#arena-answer-input');
@@ -606,7 +622,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
           mode: state.phase === 'countdown' ? 'sleep' : 'active',
           dangerLevel: state.fuseDangerLevel,
           popped: isPopped,
-          size: 132
+          size: 112
         })}
         ${timerHtml}
         <div class="turn-badge-center">
@@ -664,7 +680,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     ansInput.disabled = !isMyTurn;
     ansBtn.disabled = !isMyTurn;
     ansInput.placeholder = isMyTurn
-      ? 'Type a Minecraft answer & press Enter…'
+      ? 'Type a science answer & press Enter…'
       : (activePlayer ? `${activePlayer.name} is holding the puffer…` : 'Waiting…');
 
     const turnKey = `${state.roundNumber}-${state.turnPlayerId}-${state.passes}-${state.prompt?.id || ''}`;
