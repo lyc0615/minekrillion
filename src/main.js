@@ -225,6 +225,9 @@ function handleGameEvent(evt) {
     case 'countdown':
       sfx.tick(evt.value === 1);
       break;
+    case 'fuse_tick':
+      sfx.tick(true);
+      break;
     case 'win':
       sfx.win();
       break;

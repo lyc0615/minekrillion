@@ -1,7 +1,19 @@
-import { ALL_PROMPTS, TIER_META } from '../data/prompts.js';
+import { ALL_PROMPTS, PROMPT_MAP, TIER_META } from '../data/prompts.js';
 import { matchAnswer } from './matcher.js';
 
 const DAILY_STORAGE_KEY = 'minekrillion_daily_history';
+
+export const TIER_ORDER = ['krillion', 'deepcut', 'rare', 'schooler', 'tooclever', 'plankton'];
+
+export const TIER_FLAVOR = {
+  miss:      'No hit — you stayed floating on the surface.',
+  plankton:  'Safe & obvious! Everyone had that one on the hotbar.',
+  tooclever: 'Cheeky pick — turns out plenty of miners think alike!',
+  schooler:  'Solid dive past the shallow reef.',
+  rare:      'Nice cut! Most players missed that one.',
+  deepcut:   'Deep cut! Straight through the deepslate!',
+  krillion:  'ONE IN A KRILLION! Pure bedrock legend!'
+};
 
 function hashString(str) {
   let h = 2166136261;
@@ -55,6 +67,26 @@ export function getDepthBand(totalPoints) {
   return                         { label: 'PLANKTON',          zone: 'GRASS SURFACE' };
 }
 
+export function groupAnswersByTier(promptObj) {
+  if (!promptObj) return [];
+  return TIER_ORDER.map(tier => {
+    const entries = promptObj.answers
+      .map((ans, idx) => ({ name: ans.name, canonicalId: `${promptObj.id}:${idx}` }))
+      .filter((_, i) => promptObj.answers[i].tier === tier);
+    return {
+      tier,
+      meta: TIER_META[tier],
+      items: entries
+    };
+  }).filter(g => g.items.length > 0);
+}
+
+export function resolvePromptForResult(res) {
+  if (!res) return null;
+  if (res.promptId && PROMPT_MAP[res.promptId]) return PROMPT_MAP[res.promptId];
+  return ALL_PROMPTS.find(p => p.prompt === res.prompt) || null;
+}
+
 export function getDailyHistory() {
   try {
     return JSON.parse(localStorage.getItem(DAILY_STORAGE_KEY) || '{}');
@@ -78,15 +110,26 @@ export function buildDailyShareCard(dateKey, results, totalPoints) {
 }
 
 export function scoreDailyAnswer(promptObj, inputText) {
-  const match = matchAnswer(promptObj, inputText, { fuzzyMode: 'lenient' });
+  const rawInput = String(inputText ?? '').trim();
+  const match = matchAnswer(promptObj, rawInput, { fuzzyMode: 'lenient' });
   if (!match.matched) {
-    return { valid: false, tier: 'miss', points: 0, displayName: inputText || '—' };
+    return {
+      valid: false,
+      tier: 'miss',
+      points: 0,
+      displayName: rawInput || '—',
+      rawInput,
+      wasCorrected: false,
+      canonicalId: null
+    };
   }
   return {
     valid: true,
     tier: match.tier,
     points: match.points,
     displayName: match.displayName,
-    wasCorrected: match.wasCorrected
+    rawInput,
+    wasCorrected: !!match.wasCorrected,
+    canonicalId: match.canonicalId
   };
 }

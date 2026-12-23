@@ -1,4 +1,4 @@
-// 10 curated Minecraft Mob trivia categories covering up through 1.21+ Tricky Trials & Pale Garden.
+// 13 curated Minecraft Mob trivia categories covering up through 1.21+ Tricky Trials & Pale Garden.
 const a = (name, tier, aliases = []) => aliases.length ? { name, tier, aliases } : { name, tier };
 
 export const MOB_PROMPTS = [
@@ -118,7 +118,10 @@ export const MOB_PROMPTS = [
       a('Fox', 'rare'),
       a('Iron Golem (Natural)', 'deepcut', ['natural iron golem']),
       a('Screaming Goat', 'krillion'),
-      a('Brown Panda', 'deepcut')
+      a('Brown Panda', 'deepcut'),
+      a('Weak Panda', 'deepcut'),
+      a('Aggressive Panda', 'rare'),
+      a('Iron Golem (Player-Built)', 'deepcut', ['built iron golem'])
     ]
   },
   {
@@ -140,8 +143,15 @@ export const MOB_PROMPTS = [
       a('Frog', 'schooler'),
       a('Tadpole', 'rare'),
       a('Elder Guardian', 'rare'),
+      a('Lucy Axolotl', 'rare', ['pink axolotl']),
+      a('Cyan Axolotl', 'rare'),
+      a('Gold Axolotl', 'rare'),
+      a('Wild Axolotl', 'deepcut', ['brown axolotl']),
       a('Blue Axolotl', 'deepcut'),
       a('Clownfish', 'deepcut', ['anemone']),
+      a('Parrotfish', 'deepcut'),
+      a('Red Snapper', 'deepcut'),
+      a('Sardine', 'deepcut'),
       a('Moorish Idol', 'krillion'),
       a('Cotton Candy Betta', 'krillion')
     ]
@@ -166,9 +176,12 @@ export const MOB_PROMPTS = [
       a('Baby Hoglin', 'rare'),
       a('Baby Piglin', 'rare'),
       a('Baby Zombified Piglin', 'deepcut'),
+      a('Baby Strider', 'deepcut'),
+      a('Zombified Piglin Jockey', 'deepcut'),
       a('Strider Jockey', 'deepcut'),
       a('Piglin Riding a Hoglin', 'krillion', ['hoglin jockey']),
-      a('Zoglin', 'deepcut')
+      a('Zoglin', 'deepcut'),
+      a('Wither', 'rare', ['the wither'])
     ]
   },
   {
@@ -227,6 +240,11 @@ export const MOB_PROMPTS = [
       a('Bogged', 'rare'),
       a('Zombie Horse', 'deepcut'),
       a('Giant', 'deepcut', ['giant zombie']),
+      a('Baby Zombie', 'schooler'),
+      a('Baby Drowned', 'rare'),
+      a('Baby Husk', 'rare'),
+      a('Baby Zombie Villager', 'deepcut'),
+      a('Baby Zombified Piglin', 'deepcut'),
       a('Skeleton Horseman', 'krillion', ['skeleton trap'])
     ]
   },
@@ -251,6 +269,7 @@ export const MOB_PROMPTS = [
       a('Witch', 'schooler'),
       a('Vex', 'rare'),
       a('Evoker Fangs', 'deepcut'),
+      a('Johnny Vindicator', 'deepcut', ['johnny']),
       a('Illusioner', 'krillion'),
       a('Raid Captain', 'rare', ['pillager captain', 'ominous captain']),
       a('Spider Jockey', 'deepcut')
@@ -284,6 +303,8 @@ export const MOB_PROMPTS = [
       a('Frog', 'deepcut'),
       a('Goat', 'deepcut'),
       a('Creaking', 'deepcut'),
+      a('Glow Squid', 'rare'),
+      a('Slime', 'schooler'),
       a('Brown Mooshroom', 'krillion')
     ]
   },
@@ -311,7 +332,130 @@ export const MOB_PROMPTS = [
       a('Breeze', 'rare'),
       a('Bogged', 'rare'),
       a('Creaking', 'deepcut', ['the creaking']),
-      a('Screaming Goat', 'krillion')
+      a('Blue Axolotl', 'deepcut'),
+      a('Cold Frog', 'deepcut', ['green frog']),
+      a('Screaming Goat', 'krillion'),
+      a('Happy Ghast', 'krillion')
+    ]
+  },
+  {
+    id: 'flying-ranged-mobs',
+    pack: 'mobs',
+    prompt: 'Name a flying or ranged-attack mob in Minecraft',
+    answers: [
+      a('Skeleton', 'plankton'),
+      a('Ghast', 'plankton'),
+      a('Blaze', 'plankton'),
+      a('Phantom', 'plankton'),
+      a('Bee', 'plankton'),
+      a('Bat', 'plankton'),
+      a('Parrot', 'plankton'),
+      a('Ender Dragon', 'tooclever', ['dragon']),
+      a('Breeze', 'tooclever'),
+      a('Pillager', 'schooler'),
+      a('Witch', 'schooler'),
+      a('Stray', 'schooler'),
+      a('Bogged', 'schooler'),
+      a('Drowned', 'schooler'),
+      a('Snow Golem', 'schooler', ['snowman', 'snow man']),
+      a('Wither', 'schooler', ['the wither']),
+      a('Guardian', 'schooler'),
+      a('Elder Guardian', 'rare'),
+      a('Shulker', 'rare'),
+      a('Vex', 'rare'),
+      a('Allay', 'rare'),
+      a('Llama', 'rare'),
+      a('Trader Llama', 'deepcut'),
+      a('Evoker', 'rare'),
+      a('Piglin', 'rare'),
+      a('Warden', 'rare'),
+      a('Illusioner', 'deepcut'),
+      a('Wither Skull', 'deepcut'),
+      a('Skeleton Horseman', 'krillion', ['skeleton trap'])
+    ]
+  },
+  {
+    id: 'mob-variants-colors',
+    pack: 'mobs',
+    prompt: 'Name a Minecraft mob color, biome, or rare variant',
+    answers: [
+      a('Pink Sheep', 'plankton'),
+      a('Blue Axolotl', 'plankton'),
+      a('Brown Mooshroom', 'tooclever'),
+      a('White Fox', 'schooler', ['snow fox', 'arctic fox']),
+      a('Black Cat', 'schooler'),
+      a('Siamese Cat', 'schooler'),
+      a('Calico Cat', 'schooler'),
+      a('Jellie Cat', 'schooler', ['jellie']),
+      a('Brown Panda', 'tooclever'),
+      a('Playful Panda', 'rare'),
+      a('Lazy Panda', 'rare'),
+      a('Worried Panda', 'rare'),
+      a('Weak Panda', 'deepcut'),
+      a('Aggressive Panda', 'rare'),
+      a('Cold Frog', 'schooler', ['green frog']),
+      a('Warm Frog', 'schooler', ['white frog']),
+      a('Temperate Frog', 'schooler', ['orange frog']),
+      a('Screaming Goat', 'rare'),
+      a('Toast Rabbit', 'deepcut', ['toast']),
+      a('Killer Bunny', 'rare', ['the killer bunny']),
+      a('Red Parrot', 'schooler'),
+      a('Blue Parrot', 'schooler'),
+      a('Green Parrot', 'rare'),
+      a('Gold Rabbit', 'rare', ['golden rabbit']),
+      a('Lucy Axolotl', 'rare', ['pink axolotl']),
+      a('Cyan Axolotl', 'rare'),
+      a('Gold Axolotl', 'rare'),
+      a('Wild Axolotl', 'deepcut', ['brown axolotl']),
+      a('Skeleton Horse', 'schooler'),
+      a('Zombie Horse', 'rare'),
+      a('Baby Zombie', 'schooler'),
+      a('Charged Creeper', 'schooler', ['powered creeper']),
+      a('Johnny Vindicator', 'deepcut', ['johnny']),
+      a('jeb_ Sheep', 'deepcut', ['rainbow sheep', 'jeb sheep']),
+      a('Dinnerbone', 'deepcut', ['grumm']),
+      a('Tuxedo Cat', 'rare'),
+      a('Ragdoll Cat', 'deepcut'),
+      a('Persian Cat', 'deepcut'),
+      a('British Shorthair', 'deepcut'),
+      a('Wither Storm', 'krillion')
+    ]
+  },
+  {
+    id: 'overworld-night-cave-mobs',
+    pack: 'mobs',
+    prompt: 'Name a mob that spawns in caves or at night in the Overworld',
+    answers: [
+      a('Zombie', 'plankton'),
+      a('Skeleton', 'plankton'),
+      a('Creeper', 'plankton'),
+      a('Spider', 'plankton'),
+      a('Enderman', 'plankton'),
+      a('Witch', 'plankton'),
+      a('Slime', 'plankton'),
+      a('Bat', 'plankton'),
+      a('Phantom', 'tooclever'),
+      a('Warden', 'tooclever'),
+      a('Glow Squid', 'schooler'),
+      a('Axolotl', 'schooler'),
+      a('Cave Spider', 'schooler'),
+      a('Drowned', 'schooler'),
+      a('Husk', 'schooler'),
+      a('Stray', 'schooler'),
+      a('Bogged', 'rare'),
+      a('Zombie Villager', 'schooler'),
+      a('Silverfish', 'rare'),
+      a('Breeze', 'rare'),
+      a('Creaking', 'deepcut', ['the creaking']),
+      a('Spider Jockey', 'rare'),
+      a('Chicken Jockey', 'rare'),
+      a('Wandering Trader', 'rare'),
+      a('Pillager', 'rare'),
+      a('Baby Zombie', 'rare'),
+      a('Skeleton Horse', 'deepcut'),
+      a('Charged Creeper', 'deepcut'),
+      a('Endermite', 'deepcut'),
+      a('Killer Bunny', 'krillion')
     ]
   }
 ];

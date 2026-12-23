@@ -101,11 +101,11 @@ export function openHowToPlayModal() {
       <ol class="htp-list">
         <li>
           <span class="htp-num">1</span>
-          <span>Answer the Minecraft prompt before the puffer explodes on you. The shared hidden fuse burns between 10 and 30 seconds (8s floor on pass).</span>
+          <span>Answer the Minecraft prompt before the puffer explodes! Watch the live explosion fuse timer — hosts can customize min/max fuse length, turn time, or switch to classic hidden mode.</span>
         </li>
         <li>
           <span class="htp-num">2</span>
-          <span>Rarer answers get you closer to an extra heart. Land a <strong>One in a Krillion</strong> gem to earn a full heart right away (max 5).</span>
+          <span>Every valid answer earns rarity points toward an extra heart (100 pts by default, customizable by host up to max 5 hearts). Typo auto-correct fixes close misspellings automatically.</span>
         </li>
         <li>
           <span class="htp-num">3</span>
@@ -199,7 +199,7 @@ export function openCodexModal() {
     <div class="dialog-box" role="dialog" aria-modal="true" aria-label="Pack Codex" style="width:min(680px, 100%);">
       <div class="dialog-head">
         <div>
-          <div class="eyebrow">40 MINECRAFT CATEGORIES</div>
+          <div class="eyebrow">${ALL_PROMPTS.length} MINECRAFT CATEGORIES</div>
           <h2 class="dialog-title">PACK CODEX</h2>
         </div>
         <button class="dialog-close" data-close aria-label="Close">×</button>

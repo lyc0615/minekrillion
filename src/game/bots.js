@@ -67,7 +67,7 @@ export function pickBotAnswer(promptObj, usedIdsSet) {
 }
 
 export function getBotThinkDelayMs(fuseRemainingMs) {
-  const safeMax = Math.max(1400, Math.min(5400, fuseRemainingMs - 1400));
-  const min = Math.min(1300, safeMax - 200);
-  return Math.max(900, min + Math.random() * Math.max(300, safeMax - min));
+  const safeMax = Math.max(1000, Math.min(5000, fuseRemainingMs - 1100));
+  const min = Math.min(700, safeMax - 200);
+  return Math.max(700, min + Math.random() * Math.max(250, safeMax - min));
 }

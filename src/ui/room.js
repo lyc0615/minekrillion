@@ -1,6 +1,13 @@
 import { renderBuddySvg, renderHeartsRow } from '../data/buddies.js';
 import { PACKS, TIER_META } from '../data/prompts.js';
-import { FUSE_PRESETS, getBrowserRating } from '../game/engine.js';
+import {
+  PTS_PER_HEART_STEPS,
+  FUSE_MIN_STEPS,
+  FUSE_MAX_STEPS,
+  TURN_TIME_STEPS,
+  MAX_HEARTS_CAP,
+  getBrowserRating
+} from '../game/engine.js';
 import { renderPufferStage } from './puffer.js';
 
 function escapeHtml(s) {
@@ -18,12 +25,55 @@ function makeInviteUrl(code) {
   return url.toString();
 }
 
+function stepArray(arr, current, dir) {
+  const idx = arr.indexOf(current);
+  const start = idx === -1 ? 0 : idx;
+  return arr[(start + dir + arr.length) % arr.length];
+}
+
 export function createRoomView(container, { engine, localPlayerId, onLeave, onToast }) {
   let renderedPhase = null;
   let lastActionKey = null;
   let typingDebounce = null;
   let currentAnswerText = '';
   let currentChatText = '';
+  let fuseTickInterval = null;
+  let latestState = null;
+
+  const stopFuseDisplayTimer = () => {
+    if (fuseTickInterval) {
+      clearInterval(fuseTickInterval);
+      fuseTickInterval = null;
+    }
+  };
+
+  const updateFuseDisplay = () => {
+    const state = latestState;
+    if (!state || state.phase !== 'playing' || !state.settings.showTimer) return;
+    if (state.fuseRemainingMs == null || state.fuseSyncAt == null) return;
+
+    const elapsed = Math.max(0, Date.now() - state.fuseSyncAt);
+    const remMs = Math.max(0, state.fuseRemainingMs - elapsed);
+    const totalMs = Math.max(1000, state.fuseTotalMs || remMs || 1000);
+    const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+    const secStr = (remMs / 1000).toFixed(1) + 's';
+
+    const box = container.querySelector('#puffer-timer-box');
+    const numEl = container.querySelector('#puffer-timer-num');
+    const fillEl = container.querySelector('#puffer-fuse-fill');
+
+    if (numEl) numEl.textContent = secStr;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (box) {
+      box.classList.toggle('is-warn', remMs <= 8000 && remMs > 4000);
+      box.classList.toggle('is-urgent', remMs <= 4000);
+    }
+  };
+
+  const startFuseDisplayTimer = () => {
+    if (fuseTickInterval) return;
+    fuseTickInterval = setInterval(updateFuseDisplay, 100);
+  };
 
   const copyText = async (text, label) => {
     try {
@@ -76,6 +126,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
   };
 
   const renderWaitingLobby = (state) => {
+    stopFuseDisplayTimer();
     const isHost = engine.isHost;
     const s = state.settings;
     const status = state.hostStatus || { state: 'connecting', detail: '' };
@@ -89,8 +140,14 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
 
     const emptySlots = Math.max(0, Math.min(8, s.maxPlayers - state.players.length));
     const packObj = PACKS.find(p => p.id === s.pack) || PACKS[0];
-    const fuseObj = FUSE_PRESETS[s.fuseMode] || FUSE_PRESETS.classic;
     const hasBot = state.players.some(p => p.isBot);
+    const ptsLabel = s.pointsPerHeart > 0 ? `${s.pointsPerHeart}` : 'OFF';
+    const fuseRangeLabel = s.fuseMinSec === s.fuseMaxSec
+      ? `${s.fuseMinSec}s fixed`
+      : `${s.fuseMinSec}–${s.fuseMaxSec}s`;
+    const heartSummary = s.pointsPerHeart > 0
+      ? `+1 ♥ every ${s.pointsPerHeart} pts (max ${MAX_HEARTS_CAP})`
+      : 'Extra hearts OFF';
 
     container.innerHTML = `
       <main class="room-shell">
@@ -160,7 +217,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
                   </div>
                 </div>
                 <div class="pf-set">
-                  <div class="label">HEARTS</div>
+                  <div class="label">START HEARTS</div>
                   <div class="val-row">
                     <button class="step-btn" id="st-hearts-dn" ${isHost && s.startingHearts > 1 ? '' : 'disabled'}>‹</button>
                     <span class="val">${s.startingHearts}</span>
@@ -168,11 +225,11 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
                   </div>
                 </div>
                 <div class="pf-set">
-                  <div class="label">FUSE</div>
+                  <div class="label">PTS / EXTRA ♥</div>
                   <div class="val-row">
-                    <button class="step-btn" id="st-fuse-dn" ${isHost ? '' : 'disabled'}>‹</button>
-                    <span class="val">${fuseObj.label}</span>
-                    <button class="step-btn" id="st-fuse-up" ${isHost ? '' : 'disabled'}>›</button>
+                    <button class="step-btn" id="st-pts-dn" ${isHost ? '' : 'disabled'}>‹</button>
+                    <span class="val">${ptsLabel}</span>
+                    <button class="step-btn" id="st-pts-up" ${isHost ? '' : 'disabled'}>›</button>
                   </div>
                 </div>
                 <div class="pf-set">
@@ -183,13 +240,48 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
                     <button class="step-btn" id="st-pack-up" ${isHost ? '' : 'disabled'}>›</button>
                   </div>
                 </div>
+
+                <div class="pf-set">
+                  <div class="label">MIN FUSE</div>
+                  <div class="val-row">
+                    <button class="step-btn" id="st-fmin-dn" ${isHost ? '' : 'disabled'}>‹</button>
+                    <span class="val">${s.fuseMinSec}s</span>
+                    <button class="step-btn" id="st-fmin-up" ${isHost ? '' : 'disabled'}>›</button>
+                  </div>
+                </div>
+                <div class="pf-set">
+                  <div class="label">MAX FUSE</div>
+                  <div class="val-row">
+                    <button class="step-btn" id="st-fmax-dn" ${isHost ? '' : 'disabled'}>‹</button>
+                    <span class="val">${s.fuseMaxSec}s</span>
+                    <button class="step-btn" id="st-fmax-up" ${isHost ? '' : 'disabled'}>›</button>
+                  </div>
+                </div>
+                <div class="pf-set">
+                  <div class="label">TURN TIME</div>
+                  <div class="val-row">
+                    <button class="step-btn" id="st-turn-dn" ${isHost ? '' : 'disabled'}>‹</button>
+                    <span class="val">${s.turnTimeSec}s</span>
+                    <button class="step-btn" id="st-turn-up" ${isHost ? '' : 'disabled'}>›</button>
+                  </div>
+                </div>
+                <div class="pf-set">
+                  <div class="label">TIMER</div>
+                  <div class="val-row">
+                    <button class="step-btn" id="st-timer-dn" ${isHost ? '' : 'disabled'}>‹</button>
+                    <span class="val">${s.showTimer ? 'ON' : 'OFF'}</span>
+                    <button class="step-btn" id="st-timer-up" ${isHost ? '' : 'disabled'}>›</button>
+                  </div>
+                </div>
               </div>
+
+              <div class="pf-rules-summary">
+                Fuse ${fuseRangeLabel} · Min ${s.turnTimeSec}s to answer · ${heartSummary} · Timer ${s.showTimer ? 'visible' : 'hidden'}
+              </div>
+
               <div class="pf-rules-row">
                 <button class="btn-flat ${s.fuzzyMode === 'lenient' ? 'btn-flat--active' : ''}" id="btn-toggle-fuzzy" ${isHost ? '' : 'disabled'}>
-                  TYPO AUTO-FIX: ${s.fuzzyMode === 'lenient' ? 'ON' : 'STRICT'}
-                </button>
-                <button class="btn-flat ${s.showTimer ? 'btn-flat--active' : ''}" id="btn-toggle-timer" ${isHost ? '' : 'disabled'}>
-                  HIDDEN FUSE: ${s.showTimer ? 'VISIBLE' : 'CLASSIC'}
+                  AUTO-CORRECT: ${s.fuzzyMode === 'lenient' ? 'ON' : 'STRICT'}
                 </button>
                 <button class="btn-flat ${state.privacy === 'public' ? 'btn-flat--active' : ''}" id="btn-toggle-priv" ${isHost ? '' : 'disabled'}>
                   ${state.privacy === 'public' ? 'PUBLIC · LISTED' : 'PRIVATE · CODE ONLY'}
@@ -224,26 +316,38 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
       container.querySelector('#st-hearts-dn').onclick = () => engine.updateSettings({ startingHearts: s.startingHearts - 1 });
       container.querySelector('#st-hearts-up').onclick = () => engine.updateSettings({ startingHearts: s.startingHearts + 1 });
 
-      const fuseKeys = ['classic', 'fast', 'chill'];
-      const cycleFuse = (dir) => {
-        const i = fuseKeys.indexOf(s.fuseMode);
-        engine.updateSettings({ fuseMode: fuseKeys[(i + dir + fuseKeys.length) % fuseKeys.length] });
-      };
-      container.querySelector('#st-fuse-dn').onclick = () => cycleFuse(-1);
-      container.querySelector('#st-fuse-up').onclick = () => cycleFuse(1);
+      container.querySelector('#st-pts-dn').onclick = () =>
+        engine.updateSettings({ pointsPerHeart: stepArray(PTS_PER_HEART_STEPS, s.pointsPerHeart, -1) });
+      container.querySelector('#st-pts-up').onclick = () =>
+        engine.updateSettings({ pointsPerHeart: stepArray(PTS_PER_HEART_STEPS, s.pointsPerHeart, 1) });
 
       const packKeys = PACKS.map(p => p.id);
-      const cyclePack = (dir) => {
-        const i = packKeys.indexOf(s.pack);
-        engine.updateSettings({ pack: packKeys[(i + dir + packKeys.length) % packKeys.length] });
-      };
-      container.querySelector('#st-pack-dn').onclick = () => cyclePack(-1);
-      container.querySelector('#st-pack-up').onclick = () => cyclePack(1);
+      container.querySelector('#st-pack-dn').onclick = () =>
+        engine.updateSettings({ pack: stepArray(packKeys, s.pack, -1) });
+      container.querySelector('#st-pack-up').onclick = () =>
+        engine.updateSettings({ pack: stepArray(packKeys, s.pack, 1) });
+
+      container.querySelector('#st-fmin-dn').onclick = () =>
+        engine.updateSettings({ fuseMinSec: stepArray(FUSE_MIN_STEPS, s.fuseMinSec, -1) });
+      container.querySelector('#st-fmin-up').onclick = () =>
+        engine.updateSettings({ fuseMinSec: stepArray(FUSE_MIN_STEPS, s.fuseMinSec, 1) });
+
+      container.querySelector('#st-fmax-dn').onclick = () =>
+        engine.updateSettings({ fuseMaxSec: stepArray(FUSE_MAX_STEPS, s.fuseMaxSec, -1) });
+      container.querySelector('#st-fmax-up').onclick = () =>
+        engine.updateSettings({ fuseMaxSec: stepArray(FUSE_MAX_STEPS, s.fuseMaxSec, 1) });
+
+      container.querySelector('#st-turn-dn').onclick = () =>
+        engine.updateSettings({ turnTimeSec: stepArray(TURN_TIME_STEPS, s.turnTimeSec, -1) });
+      container.querySelector('#st-turn-up').onclick = () =>
+        engine.updateSettings({ turnTimeSec: stepArray(TURN_TIME_STEPS, s.turnTimeSec, 1) });
+
+      const flipTimer = () => engine.updateSettings({ showTimer: !s.showTimer });
+      container.querySelector('#st-timer-dn').onclick = flipTimer;
+      container.querySelector('#st-timer-up').onclick = flipTimer;
 
       container.querySelector('#btn-toggle-fuzzy').onclick = () =>
         engine.updateSettings({ fuzzyMode: s.fuzzyMode === 'lenient' ? 'strict' : 'lenient' });
-      container.querySelector('#btn-toggle-timer').onclick = () =>
-        engine.updateSettings({ showTimer: !s.showTimer });
       container.querySelector('#btn-toggle-priv').onclick = () =>
         engine.updateSettings({ privacy: state.privacy === 'public' ? 'private' : 'public' });
     }
@@ -252,7 +356,6 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
   };
 
   const computeSeatPositions = (count) => {
-    // Special case 1v1 so players sit on the left & right flanks around the pufferfish
     if (count === 2) {
       return [
         { left: 17, top: 50 },
@@ -262,7 +365,6 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     if (count === 1) {
       return [{ left: 50, top: 18 }];
     }
-    // Elliptical ring around center pufferfish (percentages inside .ring-table)
     return Array.from({ length: count }, (_, i) => {
       const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
       const rx = count <= 4 ? 37 : 40;
@@ -278,8 +380,8 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     const isMyTurn = state.phase === 'playing' && state.turnPlayerId === localPlayerId;
     const activePlayer = state.players.find(p => p.id === state.turnPlayerId);
     const positions = computeSeatPositions(state.players.length);
+    const ptsGoal = state.settings.pointsPerHeart;
 
-    // Feedback line text
     let fbClass = '';
     let fbText = '';
     const act = state.lastAction;
@@ -302,7 +404,6 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     const packLabel = state.prompt?.pack ? state.prompt.pack.toUpperCase() : 'MINECRAFT';
     const isPopped = state.phase === 'recap';
 
-    // Update or create full shell only when phase transitions to preserve input focus during typing!
     const existingInput = container.querySelector('#arena-answer-input');
     const keepShell = existingInput && (renderedPhase === 'playing' || renderedPhase === 'recap' || renderedPhase === 'countdown');
 
@@ -369,13 +470,11 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
       };
     }
 
-    // Patch dynamic elements cleanly without destroying focused input
     container.querySelector('#prompt-meta').textContent =
       `ROUND ${state.roundNumber || 1} · ${packLabel} · ROOM ${state.code}`;
     container.querySelector('#prompt-text').textContent =
       state.prompt ? state.prompt.prompt : 'GET READY…';
 
-    // Ring players + center pufferfish
     const ringEl = container.querySelector('#ring-table');
     const playersHtml = state.players.map((p, i) => {
       const pos = positions[i];
@@ -389,6 +488,19 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
         ? `<div class="rp-typing">“${escapeHtml(p.typingText)}”</div>`
         : '';
 
+      let meterHtml = '';
+      if (ptsGoal > 0) {
+        const pct = Math.min(100, (p.meter / ptsGoal) * 100);
+        const isMax = p.hearts >= MAX_HEARTS_CAP;
+        const meterLabel = isMax ? 'MAX ♥' : `${p.meter}/${ptsGoal} ♥`;
+        meterHtml = `
+          <div class="meter-row" title="Extra heart progress: ${meterLabel}">
+            <div class="meter-track"><div class="meter-fill" style="width:${pct}%"></div></div>
+            <span class="meter-num">${meterLabel}</span>
+          </div>
+        `;
+      }
+
       return `
         <div class="ring-player ${isAct ? 'is-active' : ''} ${isSelf ? 'is-self' : ''} ${p.eliminated ? 'is-eliminated' : ''}"
              style="left:${pos.left}%; top:${pos.top}%;">
@@ -399,14 +511,29 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
               ${renderHeartsRow(p.hearts, Math.max(state.settings.startingHearts, p.hearts), 13)}
             </div>
           </div>
-          <div class="meter-track" title="Extra heart progress: ${Math.min(100, p.meter)}%">
-            <div class="meter-fill" style="width:${Math.min(100, p.meter)}%"></div>
-          </div>
+          ${meterHtml}
           ${typingHtml}
           ${lastHtml}
         </div>
       `;
     }).join('');
+
+    let timerHtml = '';
+    if (state.phase === 'playing') {
+      if (state.settings.showTimer && state.fuseRemainingMs != null) {
+        timerHtml = `
+          <div class="puffer-timer-box" id="puffer-timer-box">
+            <div class="puffer-timer-label">POPS IN</div>
+            <div class="puffer-timer-num" id="puffer-timer-num">${(state.fuseRemainingMs / 1000).toFixed(1)}s</div>
+            <div class="puffer-fuse-track">
+              <div class="puffer-fuse-fill" id="puffer-fuse-fill" style="width:100%"></div>
+            </div>
+          </div>
+        `;
+      } else {
+        timerHtml = `<div class="timer-pill timer-pill--hidden">HIDDEN FUSE</div>`;
+      }
+    }
 
     const centerHtml = `
       <div class="ring-center">
@@ -414,11 +541,9 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
           mode: state.phase === 'countdown' ? 'sleep' : 'active',
           dangerLevel: state.fuseDangerLevel,
           popped: isPopped,
-          size: 138
+          size: 132
         })}
-        ${state.settings.showTimer && state.fuseRemainingSec !== null && state.phase === 'playing'
-          ? `<div class="timer-pill">${state.fuseRemainingSec}s</div>`
-          : ''}
+        ${timerHtml}
         <div class="turn-badge-center">
           ${state.phase === 'playing' && activePlayer
             ? `HOLDING: <strong>${escapeHtml(activePlayer.id === localPlayerId ? 'YOU!' : activePlayer.name)}</strong>`
@@ -428,13 +553,18 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     `;
     ringEl.innerHTML = centerHtml + playersHtml;
 
-    // Countdown overlay
+    if (state.phase === 'playing' && state.settings.showTimer) {
+      updateFuseDisplay();
+      startFuseDisplayTimer();
+    } else {
+      stopFuseDisplayTimer();
+    }
+
     const cdEl = container.querySelector('#arena-countdown');
     cdEl.innerHTML = state.phase === 'countdown'
       ? `<div class="countdown-overlay"><div class="eyebrow">GET READY</div><div class="countdown-num">${state.countdown || 'GO!'}</div></div>`
       : '';
 
-    // Chat (preserve chat input focus/value)
     const chatMount = container.querySelector('#arena-chat-mount');
     const focusedChat = document.activeElement?.id === 'chat-input';
     if (!focusedChat) {
@@ -450,7 +580,6 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
       }
     }
 
-    // Used answers ribbon
     const usedEl = container.querySelector('#used-ribbon');
     if (state.usedList.length === 0) {
       usedEl.innerHTML = `<span class="used-label">USED (0):</span><span style="color:var(--color-drift); font-size:15px;">be the first to answer!</span>`;
@@ -459,7 +588,6 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
         state.usedList.map(u => `<span class="used-chip" style="color:${TIER_META[u.tier]?.color || '#e8f1ff'}">${escapeHtml(u.text)}</span>`).join('');
     }
 
-    // Answer bar state
     const fbEl = container.querySelector('#answer-feedback');
     fbEl.className = `answer-feedback ${fbClass}`;
     fbEl.textContent = fbText;
@@ -478,7 +606,6 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
       ansInput.focus();
     }
 
-    // Shake on reject for this action
     const actionKey = act ? `${state.roundNumber}-${act.type}-${act.playerId}-${act.text}-${state.passes}` : null;
     if (actionKey && actionKey !== lastActionKey && act?.type === 'reject' && act.playerId === localPlayerId) {
       ansForm.classList.remove('shake-x');
@@ -487,7 +614,6 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     }
     lastActionKey = actionKey;
 
-    // Recap or Victory overlays
     const ov = container.querySelector('#arena-overlay-mount');
     if (state.phase === 'recap' && state.recap) {
       const r = state.recap;
@@ -557,6 +683,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
 
   return {
     update(state) {
+      latestState = state;
       if (state.phase === 'lobby') {
         renderWaitingLobby(state);
       } else {
@@ -565,6 +692,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
       renderedPhase = state.phase;
     },
     destroy() {
+      stopFuseDisplayTimer();
       clearTimeout(typingDebounce);
     }
   };

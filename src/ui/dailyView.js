@@ -1,9 +1,12 @@
 import { TIER_META } from '../data/prompts.js';
 import {
+  TIER_FLAVOR,
   getTodayKey,
   getDiveNumber,
   getDailyPrompts,
   getDepthBand,
+  groupAnswersByTier,
+  resolvePromptForResult,
   getDailyHistory,
   saveDailyResult,
   buildDailyShareCard,
@@ -12,6 +15,7 @@ import {
 import { sfx } from '../audio/sfx.js';
 
 const CLOCK_SEC = 25;
+const MAX_DAILY_METERS = 7000;
 
 function escapeHtml(s) {
   return String(s ?? '')
@@ -19,6 +23,32 @@ function escapeHtml(s) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function renderTierBreakdownHtml(promptObj, highlightCanonicalId = null, highlightAnswerName = null) {
+  if (!promptObj) return `<div style="color:var(--color-drift); font-size:15px;">Answer list unavailable.</div>`;
+  const groups = groupAnswersByTier(promptObj);
+  const targetName = highlightAnswerName ? String(highlightAnswerName).toLowerCase() : null;
+
+  return `
+    <div class="tier-breakdown">
+      ${groups.map(g => `
+        <div class="tb-group">
+          <div class="tb-head" style="color:${g.meta.color};">
+            <span>${g.meta.badge} ${g.meta.label} · ${g.meta.points * 10}m</span>
+            <span>${g.items.length}</span>
+          </div>
+          <div class="tb-chips">
+            ${g.items.map(item => {
+              const isMine = (highlightCanonicalId && item.canonicalId === highlightCanonicalId)
+                || (!highlightCanonicalId && targetName && item.name.toLowerCase() === targetName);
+              return `<span class="tb-chip ${isMine ? 'is-mine' : ''}" style="color:${isMine ? '#050a14' : g.meta.color}; background:${isMine ? g.meta.color : 'rgba(11, 21, 38, 0.9)'};">${escapeHtml(item.name)}</span>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
 }
 
 export function createDailyView(container, { onBackToParty, onToast }) {
@@ -29,9 +59,13 @@ export function createDailyView(container, { onBackToParty, onToast }) {
 
   let idx = 0;
   let results = saved ? [...saved.results] : [];
+  let lastReveal = null;
+  let revealExpanded = false;
+  let expandedRows = new Set();
   let timer = null;
   let timeLeft = CLOCK_SEC;
-  let phase = saved ? 'summary' : 'intro'; // 'intro' | 'playing' | 'summary'
+  let revealKeyHandler = null;
+  let phase = saved ? 'summary' : 'intro'; // 'intro' | 'playing' | 'reveal' | 'summary'
 
   const clearTimer = () => {
     if (timer) {
@@ -40,22 +74,17 @@ export function createDailyView(container, { onBackToParty, onToast }) {
     }
   };
 
-  const finishPrompt = (inputText) => {
-    clearTimer();
-    const p = prompts[idx];
-    const scored = scoreDailyAnswer(p, inputText);
-    const krillionAns = p.answers.find(a => a.tier === 'krillion')?.name || '—';
-    results.push({
-      prompt: p.prompt,
-      answer: scored.displayName,
-      tier: scored.tier,
-      points: scored.points,
-      krillion: krillionAns
-    });
-    if (scored.valid) sfx.pass(scored.tier);
-    else sfx.wrong();
+  const detachRevealKey = () => {
+    if (revealKeyHandler) {
+      document.removeEventListener('keydown', revealKeyHandler);
+      revealKeyHandler = null;
+    }
+  };
 
+  const advanceFromReveal = () => {
+    detachRevealKey();
     idx += 1;
+    revealExpanded = false;
     if (idx >= prompts.length) {
       const total = results.reduce((sum, r) => sum + r.points, 0);
       saveDailyResult(dateKey, results, total);
@@ -63,9 +92,40 @@ export function createDailyView(container, { onBackToParty, onToast }) {
       sfx.win();
       render();
     } else {
+      phase = 'playing';
       startClock();
       render();
     }
+  };
+
+  const finishPrompt = (inputText) => {
+    clearTimer();
+    const p = prompts[idx];
+    const scored = scoreDailyAnswer(p, inputText);
+    const krillions = p.answers.filter(a => a.tier === 'krillion').map(a => a.name);
+    const krillionAns = krillions[0] || '—';
+    const entry = {
+      promptId: p.id,
+      prompt: p.prompt,
+      pack: p.pack,
+      rawInput: scored.rawInput,
+      answer: scored.displayName,
+      canonicalId: scored.canonicalId,
+      wasCorrected: scored.wasCorrected,
+      tier: scored.tier,
+      points: scored.points,
+      krillion: krillionAns,
+      krillions
+    };
+    results.push(entry);
+    lastReveal = { entry, promptObj: p };
+    revealExpanded = false;
+    phase = 'reveal';
+
+    if (scored.valid) sfx.pass(scored.tier);
+    else sfx.wrong();
+
+    render();
   };
 
   const startClock = () => {
@@ -84,6 +144,8 @@ export function createDailyView(container, { onBackToParty, onToast }) {
   };
 
   const render = () => {
+    detachRevealKey();
+
     if (phase === 'intro') {
       container.innerHTML = `
         <main class="daily-shell">
@@ -97,7 +159,7 @@ export function createDailyView(container, { onBackToParty, onToast }) {
 
           <section class="pf-panel" style="width:min(480px, 100%); text-align:center;">
             <p style="font-size:20px; margin:4px 0 16px; color:var(--color-foam);">
-              Same 7 Minecraft questions for everyone today. Common picks float at the surface. Niche cuts drop you straight to Bedrock!
+              Same 7 Minecraft questions for everyone today. See your exact rarity tier after every answer and dig straight to Bedrock!
             </p>
             <button class="ds-begin-btn" id="btn-daily-start">▼ BEGIN DESCENT ▼</button>
             <div style="margin-top:12px;">
@@ -108,6 +170,7 @@ export function createDailyView(container, { onBackToParty, onToast }) {
       `;
       container.querySelector('#btn-daily-start').onclick = () => {
         results = [];
+        expandedRows.clear();
         idx = 0;
         phase = 'playing';
         startClock();
@@ -157,6 +220,97 @@ export function createDailyView(container, { onBackToParty, onToast }) {
       return;
     }
 
+    if (phase === 'reveal' && lastReveal) {
+      const { entry, promptObj } = lastReveal;
+      const meta = TIER_META[entry.tier] || TIER_META.miss;
+      const totalPts = results.reduce((sum, r) => sum + r.points, 0);
+      const totalMeters = totalPts * 10;
+      const pct = Math.min(100, (totalMeters / MAX_DAILY_METERS) * 100);
+      const band = getDepthBand(totalPts);
+      const isLast = idx === prompts.length - 1;
+      const flavor = TIER_FLAVOR[entry.tier] || '';
+
+      let answerDisplay = '';
+      if (entry.tier === 'miss') {
+        answerDisplay = entry.rawInput
+          ? `<span class="reveal-ans-miss">MISS · NO MATCH (“${escapeHtml(entry.rawInput)}”)</span>`
+          : `<span class="reveal-ans-miss">MISS · OUT OF TIME / SKIPPED</span>`;
+      } else if (entry.wasCorrected && entry.rawInput && entry.rawInput.toLowerCase() !== entry.answer.toLowerCase()) {
+        answerDisplay = `
+          <span class="reveal-ans-good" style="color:${meta.color};">${escapeHtml(entry.answer)}</span>
+          <span class="meta-pill meta-pill--cyan" style="margin-left:6px;">AUTO-FIXED “${escapeHtml(entry.rawInput)}”</span>
+        `;
+      } else {
+        answerDisplay = `<span class="reveal-ans-good" style="color:${meta.color};">${escapeHtml(entry.answer)}</span>`;
+      }
+
+      container.innerHTML = `
+        <main class="daily-shell">
+          <section class="pf-panel reveal-card" style="width:min(680px, 100%);">
+            <div class="pf-panel-head">
+              <h2>RESULT ${idx + 1} / 7</h2>
+              <span class="meta-pill meta-pill--cyan">${totalMeters}m / 7,000m</span>
+            </div>
+            <div class="field-label" style="margin-bottom:4px;">${escapeHtml(entry.prompt)}</div>
+
+            <div class="reveal-hero" style="border-color:${meta.color};">
+              <div class="reveal-tier-stamp" style="color:${meta.color};">
+                ${meta.badge} ${meta.label}
+              </div>
+              <div class="reveal-depth-gain" style="color:${meta.color};">
+                +${entry.points * 10}m <span style="font-size:20px; color:var(--color-drift);">(+${entry.points} pts)</span>
+              </div>
+              <div class="reveal-answer-line">${answerDisplay}</div>
+              <div class="reveal-flavor">${escapeHtml(flavor)}</div>
+            </div>
+
+            <div class="depth-track-wrap">
+              <div style="display:flex; justify-content:space-between; font-size:14px; letter-spacing:0.12em;">
+                <span style="color:var(--color-drift);">ZONE: <strong style="color:var(--color-foam);">${band.zone}</strong></span>
+                <span style="color:var(--color-lumen-cyan);">${totalMeters}m TOTAL</span>
+              </div>
+              <div class="daily-meter-bar" style="margin:6px 0 12px;">
+                <div class="daily-meter-fill" style="width:${pct}%;"></div>
+              </div>
+            </div>
+
+            <div class="recap-gem-box">
+              <div class="field-label" style="color:var(--color-tier-krillion); margin:0;">⭐ ONE IN A KRILLION</div>
+              <div style="font-size:26px; color:var(--color-tier-krillion); margin-top:2px;">
+                ${escapeHtml((entry.krillions || [entry.krillion]).join(' · '))}
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
+              <button class="btn-flat" id="btn-reveal-toggle">
+                ${revealExpanded ? 'HIDE ALL ANSWERS ▴' : `VIEW ALL ANSWERS (${promptObj.answers.length}) ▾`}
+              </button>
+              <button class="ds-begin-btn" id="btn-reveal-next" style="width:auto; padding:10px 28px 8px;">
+                ${isLast ? 'VIEW DIVE LOG →' : `NEXT PROMPT (${idx + 2}/7) →`}
+              </button>
+            </div>
+
+            ${revealExpanded ? renderTierBreakdownHtml(promptObj, entry.canonicalId, entry.answer) : ''}
+          </section>
+        </main>
+      `;
+
+      container.querySelector('#btn-reveal-toggle').onclick = () => {
+        revealExpanded = !revealExpanded;
+        render();
+      };
+      container.querySelector('#btn-reveal-next').onclick = advanceFromReveal;
+
+      revealKeyHandler = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          advanceFromReveal();
+        }
+      };
+      document.addEventListener('keydown', revealKeyHandler);
+      return;
+    }
+
     // Summary / Dive Log
     const totalPts = results.reduce((sum, r) => sum + r.points, 0);
     const band = getDepthBand(totalPts);
@@ -164,7 +318,7 @@ export function createDailyView(container, { onBackToParty, onToast }) {
 
     container.innerHTML = `
       <main class="daily-shell">
-        <section class="pf-panel" style="width:min(680px, 100%);">
+        <section class="pf-panel" style="width:min(720px, 100%);">
           <div class="pf-panel-head">
             <h2>DIVE LOG · #${diveNum}</h2>
             <span class="meta-pill meta-pill--cyan">${totalPts * 10}m · ${totalPts} PTS</span>
@@ -172,20 +326,39 @@ export function createDailyView(container, { onBackToParty, onToast }) {
           <div style="text-align:center; padding:6px 0 10px;">
             <div class="eyebrow">${band.zone}</div>
             <h2 class="dialog-title" style="font-size:48px;">${band.label}</h2>
+            <div class="daily-emoji-strip" aria-label="Round tiers">
+              ${results.map((r, i) => {
+                const m = TIER_META[r.tier] || TIER_META.miss;
+                return `<span class="daily-emoji-cell" style="border-color:${m.color};" title="Q${i + 1}: ${m.label} (${r.points * 10}m)">${m.badge}</span>`;
+              }).join('')}
+            </div>
           </div>
           <div class="daily-results-grid">
-            ${results.map((r, i) => `
-              <div class="daily-res-row">
-                <span style="color:var(--color-lumen-cyan);">${i + 1}</span>
-                <div>
-                  <div style="font-size:18px; color:var(--color-foam);">${escapeHtml(r.prompt)}</div>
-                  <div style="font-size:15px; color:var(--color-drift);">
-                    You: <strong style="color:${TIER_META[r.tier]?.color || '#e8f1ff'}">${escapeHtml(r.answer || 'MISS')}</strong> · Gem: <span style="color:var(--color-tier-krillion)">${escapeHtml(r.krillion)}</span>
-                  </div>
+            ${results.map((r, i) => {
+              const pObj = resolvePromptForResult(r);
+              const meta = TIER_META[r.tier] || TIER_META.miss;
+              const isOpen = expandedRows.has(i);
+              return `
+                <div class="daily-res-wrap">
+                  <button type="button" class="daily-res-row daily-res-btn" data-expand-idx="${i}">
+                    <span style="color:var(--color-lumen-cyan);">${i + 1}</span>
+                    <div style="text-align:left; min-width:0;">
+                      <div style="font-size:18px; color:var(--color-foam);">${escapeHtml(r.prompt)}</div>
+                      <div style="font-size:15px; color:var(--color-drift);">
+                        You: <strong style="color:${meta.color};">${escapeHtml(r.answer || 'MISS')}</strong>
+                        ${r.wasCorrected && r.rawInput ? ` <span style="color:var(--color-lumen-cyan);">(auto-fixed)</span>` : ''}
+                        · Gem: <span style="color:var(--color-tier-krillion);">${escapeHtml(r.krillion)}</span>
+                      </div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:3px;">
+                      <span class="tier-tag tier-tag--${r.tier}">${meta.label.split(' ')[0]} · ${r.points * 10}m</span>
+                      <span style="font-size:13px; color:var(--color-drift);">${isOpen ? 'HIDE ▴' : 'ALL ANSWERS ▾'}</span>
+                    </div>
+                  </button>
+                  ${isOpen ? renderTierBreakdownHtml(pObj, r.canonicalId, r.answer) : ''}
                 </div>
-                <span class="tier-tag tier-tag--${r.tier}">${r.points}m</span>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
           <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px;">
             <button class="ds-begin-btn" id="btn-copy-daily" style="width:auto; padding:10px 24px;">COPY RESULT CARD</button>
@@ -195,6 +368,15 @@ export function createDailyView(container, { onBackToParty, onToast }) {
         </section>
       </main>
     `;
+
+    container.querySelectorAll('[data-expand-idx]').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.expandIdx);
+        if (expandedRows.has(i)) expandedRows.delete(i);
+        else expandedRows.add(i);
+        render();
+      };
+    });
 
     container.querySelector('#btn-copy-daily').onclick = async () => {
       try {
@@ -206,6 +388,7 @@ export function createDailyView(container, { onBackToParty, onToast }) {
     };
     container.querySelector('#btn-daily-replay').onclick = () => {
       results = [];
+      expandedRows.clear();
       idx = 0;
       phase = 'playing';
       startClock();
@@ -219,6 +402,7 @@ export function createDailyView(container, { onBackToParty, onToast }) {
   return {
     destroy() {
       clearTimer();
+      detachRevealKey();
     }
   };
 }

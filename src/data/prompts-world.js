@@ -1,4 +1,4 @@
-// 9 curated Minecraft World, Biome, Structure, Loot & Advancement trivia categories.
+// 11 curated Minecraft World, Biome, Structure, Loot & Advancement trivia categories.
 const a = (name, tier, aliases = []) => aliases.length ? { name, tier, aliases } : { name, tier };
 
 export const WORLD_PROMPTS = [
@@ -345,6 +345,92 @@ export const WORLD_PROMPTS = [
       a('It Spreads', 'rare'),
       a('Birthday Song', 'deepcut'),
       a('Careful Restoration', 'krillion')
+    ]
+  },
+  {
+    id: 'ways-to-die',
+    pack: 'world',
+    prompt: 'Name a way to die in Minecraft',
+    answers: [
+      a('Fall Damage', 'plankton', ['falling', 'high place']),
+      a('Lava', 'plankton', ['swimming in lava']),
+      a('Drowning', 'plankton', ['drowned']),
+      a('Creeper', 'plankton', ['explosion', 'blown up']),
+      a('Void', 'plankton', ['fell out of the world']),
+      a('Fire', 'plankton', ['burning', 'burned to death']),
+      a('Starvation', 'schooler', ['starving', 'hunger']),
+      a('Suffocation', 'schooler', ['suffocated in a wall']),
+      a('Skeleton', 'schooler', ['shot by skeleton']),
+      a('Zombie', 'schooler'),
+      a('Enderman', 'schooler'),
+      a('Warden', 'tooclever', ['sonic boom', 'sonically charged shriek']),
+      a('Anvil', 'tooclever', ['falling anvil', 'squashed by anvil']),
+      a('Cactus', 'schooler', ['pricked to death']),
+      a('Sweet Berry Bush', 'schooler', ['berry bush', 'poked to death']),
+      a('Magma Block', 'schooler', ['discovered the floor was lava']),
+      a('Poison', 'schooler'),
+      a('Wither Effect', 'schooler', ['withered away']),
+      a('Lightning', 'rare', ['struck by lightning']),
+      a('Ender Pearl', 'rare', ['pearl damage']),
+      a('Powder Snow', 'rare', ['freezing', 'froze to death']),
+      a('Stalagmite', 'rare', ['pointed dripstone', 'impaled']),
+      a('Entity Cramming', 'rare', ['squished too much', 'cramming']),
+      a('Bed Explosion', 'rare', ['intentional game design']),
+      a('TNT', 'schooler', ['tnt minecart']),
+      a('Campfire', 'rare'),
+      a('Falling Block', 'deepcut', ['falling stalactite']),
+      a('Thorns', 'rare', ['trying to hurt']),
+      a('Llama Spit', 'deepcut', ['spit']),
+      a('Firework Rocket', 'deepcut', ['went off with a bang']),
+      a('Kinetic Energy', 'deepcut', ['elytra crash', 'flew into a wall']),
+      a('Pufferfish', 'rare'),
+      a('Bee', 'rare', ['stung to death']),
+      a('Ravager', 'rare'),
+      a('Dragon Breath', 'deepcut'),
+      a('Instant Damage', 'deepcut', ['harming potion', 'magic']),
+      a('Shulker Bullet', 'deepcut'),
+      a('Wither Rose', 'deepcut'),
+      a('Death.fell.accident.water', 'krillion', ['water fall damage'])
+    ]
+  },
+  {
+    id: 'sculk-sound-triggers',
+    pack: 'world',
+    prompt: 'Name an action that triggers a Sculk Sensor',
+    answers: [
+      a('Walking', 'plankton', ['footsteps', 'running', 'sprinting']),
+      a('Jumping', 'plankton'),
+      a('Breaking a Block', 'plankton', ['mining', 'block break']),
+      a('Placing a Block', 'plankton', ['block place']),
+      a('Opening a Chest', 'plankton', ['chest']),
+      a('Opening a Door', 'schooler', ['door', 'closing a door']),
+      a('Eating', 'schooler', ['drinking']),
+      a('Swimming', 'schooler', ['splashing', 'water splash']),
+      a('Flying', 'schooler', ['elytra', 'gliding']),
+      a('Shooting a Bow', 'tooclever', ['projectile', 'arrow landing']),
+      a('Explosion', 'schooler', ['tnt', 'creeper explosion']),
+      a('Pressing a Button', 'schooler', ['button']),
+      a('Flipping a Lever', 'schooler', ['lever']),
+      a('Landing', 'schooler', ['hit ground', 'falling']),
+      a('Taking Damage', 'schooler', ['entity damage', 'hurt']),
+      a('Ringing a Bell', 'rare', ['bell']),
+      a('Playing a Jukebox', 'rare', ['jukebox', 'music disc']),
+      a('Note Block', 'rare', ['playing a note block']),
+      a('Goat Horn', 'rare', ['blowing a goat horn']),
+      a('Flint and Steel', 'rare', ['lighting fire']),
+      a('Using Shears', 'rare', ['shearing']),
+      a('Piston Moving', 'rare', ['piston']),
+      a('Redstone Lamp', 'rare', ['block activate']),
+      a('Bucket Filling', 'rare', ['water bucket', 'emptying bucket']),
+      a('Ender Pearl', 'rare', ['teleport']),
+      a('Armor Equip', 'deepcut', ['equipping armor', 'equip']),
+      a('Lightning Strike', 'deepcut', ['lightning']),
+      a('Warden Roar', 'deepcut', ['roar', 'mob roar']),
+      a('Wolf Shaking', 'deepcut', ['entity shake']),
+      a('Fishing Rod Cast', 'deepcut', ['fishing']),
+      a('Instrument Play', 'deepcut'),
+      a('Cauldron Fill', 'deepcut'),
+      a('Resonating Amethyst', 'krillion', ['amethyst resonance'])
     ]
   }
 ];

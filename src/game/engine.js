@@ -2,11 +2,10 @@ import { getPromptsByPack, PROMPT_MAP, TIER_META } from '../data/prompts.js';
 import { matchAnswer, getRecapHighlights } from './matcher.js';
 import { createBotPlayer, pickBotAnswer, getBotThinkDelayMs } from './bots.js';
 
-export const FUSE_PRESETS = {
-  classic: { label: '10–30s', min: 10, max: 30, floor: 8 },
-  fast:    { label: '8–18s',  min: 8,  max: 18, floor: 6 },
-  chill:   { label: '15–40s', min: 15, max: 40, floor: 10 }
-};
+export const PTS_PER_HEART_STEPS = [50, 75, 100, 125, 150, 200, 250, 300, 0];
+export const FUSE_MIN_STEPS = [5, 8, 10, 12, 15, 20, 25, 30, 40, 45];
+export const FUSE_MAX_STEPS = [8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60];
+export const TURN_TIME_STEPS = [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
 
 export const MAX_HEARTS_CAP = 5;
 const RATING_KEY = 'minekrillion_rating';
@@ -22,9 +21,15 @@ export function updateBrowserRating(delta) {
   return next;
 }
 
+function clampStep(val, allowed, fallback) {
+  const n = Number(val);
+  if (allowed.includes(n)) return n;
+  return fallback;
+}
+
 // Host-authoritative Puffer Party engine.
-// Manages lobby state, shared hidden random fuse with floor, extra-heart rarity meter,
-// prompt shifts, pop recaps, elimination, victory, live typing previews, chat & bots.
+// Supports visible explosion timer (default ON), customizable points-per-extra-heart,
+// customizable min/max fuse range, and customizable min time to answer (turn floor).
 export class PufferPartyEngine {
   constructor({ transport, localPlayer, initialSettings = {}, onState, onEvent }) {
     this.transport = transport;
@@ -49,18 +54,25 @@ export class PufferPartyEngine {
     this.lastTickMs = 0;
     this.lastDangerSent = -1;
     this.lastTimerEmit = 0;
+    this.lastUrgentSec = -1;
+
+    const initMin = clampStep(initialSettings.fuseMinSec, FUSE_MIN_STEPS, 10);
+    const initMax = Math.max(initMin, clampStep(initialSettings.fuseMaxSec, FUSE_MAX_STEPS, 30));
 
     this.state = {
       code: transport.code,
       phase: 'lobby', // 'lobby' | 'countdown' | 'playing' | 'recap' | 'victory'
       privacy: initialSettings.privacy || 'private', // 'private' | 'public'
       settings: {
-        maxPlayers: initialSettings.maxPlayers || 6,
-        startingHearts: initialSettings.startingHearts || 2,
-        fuseMode: initialSettings.fuseMode || 'classic',
+        maxPlayers: Math.max(2, Math.min(16, Number(initialSettings.maxPlayers) || 6)),
+        startingHearts: Math.max(1, Math.min(5, Number(initialSettings.startingHearts) || 2)),
+        pointsPerHeart: clampStep(initialSettings.pointsPerHeart, PTS_PER_HEART_STEPS, 100),
+        fuseMinSec: initMin,
+        fuseMaxSec: initMax,
+        turnTimeSec: clampStep(initialSettings.turnTimeSec, TURN_TIME_STEPS, 8),
         pack: initialSettings.pack || 'all',
         fuzzyMode: initialSettings.fuzzyMode || 'lenient',
-        showTimer: !!initialSettings.showTimer
+        showTimer: initialSettings.showTimer !== false // visible by default
       },
       players: [],
       turnPlayerId: null,
@@ -69,12 +81,15 @@ export class PufferPartyEngine {
       usedList: [],
       passes: 0,
       fuseDangerLevel: 0, // 0 calm, 1 half, 2 frantic
-      fuseRemainingSec: null, // only populated when showTimer is true
+      fuseRemainingSec: null,
+      fuseTotalMs: null,
+      fuseRemainingMs: null,
+      fuseSyncAt: null,
       countdown: 0,
-      lastAction: null, // { type: 'pass'|'reject'|'shift'|'pop'|'heart', playerId, name, text, tier, points, wasCorrected, reason }
-      recap: null, // { poppedId, poppedName, krillion: [], deepcuts: [], prompt }
-      winner: null, // player summary
-      chat: [], // [{ id, sender, buddy, text, ts, system }]
+      lastAction: null,
+      recap: null,
+      winner: null,
+      chat: [],
       isBotMatch: !!initialSettings.isBotMatch,
       ratingDelta: null,
       hostStatus: { state: 'connecting', detail: '' }
@@ -96,7 +111,7 @@ export class PufferPartyEngine {
       isHost,
       isBot,
       hearts: startHearts,
-      meter: 0,
+      meter: 0, // rarity points accrued toward next extra heart
       eliminated: false,
       connected: true,
       typingText: '',
@@ -135,23 +150,36 @@ export class PufferPartyEngine {
   }
 
   _rollFuse() {
-    const preset = FUSE_PRESETS[this.state.settings.fuseMode] || FUSE_PRESETS.classic;
-    const sec = preset.min + Math.random() * (preset.max - preset.min);
+    const s = this.state.settings;
+    const minS = Math.max(3, s.fuseMinSec);
+    const maxS = Math.max(minS, s.fuseMaxSec);
+    const rawSec = minS + Math.random() * (maxS - minS);
+    const sec = Math.max(s.turnTimeSec, rawSec);
     this.fuseTotalMs = Math.round(sec * 1000);
     this.fuseRemainingMs = this.fuseTotalMs;
     this.lastDangerSent = -1;
+    this.lastUrgentSec = -1;
     this._updateFuseDanger();
   }
 
   _updateFuseDanger() {
     const ratio = this.fuseRemainingMs / Math.max(1, this.fuseTotalMs);
     let level = 0;
-    if (this.fuseRemainingMs <= 5500 || ratio <= 0.28) level = 2;
-    else if (this.fuseRemainingMs <= 12000 || ratio <= 0.6) level = 1;
+    if (this.fuseRemainingMs <= 4500 || ratio <= 0.25) level = 2;
+    else if (this.fuseRemainingMs <= 9500 || ratio <= 0.58) level = 1;
     this.state.fuseDangerLevel = level;
-    this.state.fuseRemainingSec = this.state.settings.showTimer
-      ? Math.max(0, Math.ceil(this.fuseRemainingMs / 1000))
-      : null;
+
+    if (this.state.settings.showTimer) {
+      this.state.fuseRemainingSec = Math.max(0, Math.ceil(this.fuseRemainingMs / 1000));
+      this.state.fuseTotalMs = this.fuseTotalMs;
+      this.state.fuseRemainingMs = Math.max(0, Math.round(this.fuseRemainingMs));
+      this.state.fuseSyncAt = Date.now();
+    } else {
+      this.state.fuseRemainingSec = null;
+      this.state.fuseTotalMs = null;
+      this.state.fuseRemainingMs = null;
+      this.state.fuseSyncAt = null;
+    }
     return level;
   }
 
@@ -194,13 +222,11 @@ export class PufferPartyEngine {
 
   handlePeerJoin(peerId) {
     if (!this.isHost) {
-      // Guest introduces itself
       this.transport.sendToHost({
         type: 'join',
         player: this.localPlayer
       });
     } else {
-      // Wait for guest 'join' payload
       void peerId;
     }
   }
@@ -221,7 +247,6 @@ export class PufferPartyEngine {
       return;
     }
 
-    // During active match, mark eliminated & disconnected, advance turn if needed
     left.connected = false;
     left.eliminated = true;
     left.hearts = 0;
@@ -251,7 +276,6 @@ export class PufferPartyEngine {
       return;
     }
 
-    // Host receives guest messages
     switch (msg.type) {
       case 'join': {
         const gp = msg.player;
@@ -267,7 +291,6 @@ export class PufferPartyEngine {
           this.transport.sendToPeer(fromPeerId, { type: 'event', event: { type: 'toast', text: 'Room is full!' } });
           return;
         }
-        // Remap peer lookup key to match player id if different
         if (fromPeerId !== gp.id && this.transport.conns.has(fromPeerId)) {
           const c = this.transport.conns.get(fromPeerId);
           this.transport.conns.delete(fromPeerId);
@@ -312,15 +335,31 @@ export class PufferPartyEngine {
   updateSettings(patch) {
     if (!this.isHost || this.state.phase !== 'lobby') return;
     if (patch.privacy) this.state.privacy = patch.privacy === 'public' ? 'public' : 'private';
-    Object.assign(this.state.settings, patch.settings || patch);
-    // Keep maxPlayers within 2..16
-    this.state.settings.maxPlayers = Math.max(2, Math.min(16, Number(this.state.settings.maxPlayers) || 6));
-    this.state.settings.startingHearts = Math.max(1, Math.min(5, Number(this.state.settings.startingHearts) || 2));
-    // Update lobby preview hearts
-    for (const p of this.state.players) {
-      p.hearts = this.state.settings.startingHearts;
+    const next = patch.settings || patch;
+    Object.assign(this.state.settings, next);
+
+    const s = this.state.settings;
+    s.maxPlayers = Math.max(2, Math.min(16, Number(s.maxPlayers) || 6));
+    s.startingHearts = Math.max(1, Math.min(5, Number(s.startingHearts) || 2));
+    s.pointsPerHeart = clampStep(s.pointsPerHeart, PTS_PER_HEART_STEPS, 100);
+    s.fuseMinSec = clampStep(s.fuseMinSec, FUSE_MIN_STEPS, 10);
+    s.fuseMaxSec = clampStep(s.fuseMaxSec, FUSE_MAX_STEPS, 30);
+    s.turnTimeSec = clampStep(s.turnTimeSec, TURN_TIME_STEPS, 8);
+    s.showTimer = !!s.showTimer;
+
+    // Enforce fuseMaxSec >= fuseMinSec
+    if (next.fuseMinSec !== undefined && s.fuseMaxSec < s.fuseMinSec) {
+      const matchMax = FUSE_MAX_STEPS.find(v => v >= s.fuseMinSec);
+      s.fuseMaxSec = matchMax ?? FUSE_MAX_STEPS[FUSE_MAX_STEPS.length - 1];
+    } else if (next.fuseMaxSec !== undefined && s.fuseMaxSec < s.fuseMinSec) {
+      const matchMin = [...FUSE_MIN_STEPS].reverse().find(v => v <= s.fuseMaxSec);
+      s.fuseMinSec = matchMin ?? FUSE_MIN_STEPS[0];
     }
-    if (patch.pack || patch.settings?.pack) {
+
+    for (const p of this.state.players) {
+      p.hearts = s.startingHearts;
+    }
+    if (next.pack) {
       this._shuffleDeck();
     }
     this.emitSnapshot();
@@ -420,6 +459,10 @@ export class PufferPartyEngine {
     this.state.lastAction = null;
     this.state.usedList = [];
     this.state.prompt = null;
+    this.state.fuseRemainingSec = null;
+    this.state.fuseTotalMs = null;
+    this.state.fuseRemainingMs = null;
+    this.state.fuseSyncAt = null;
     for (const p of this.state.players) {
       p.hearts = this.state.settings.startingHearts;
       p.meter = 0;
@@ -481,6 +524,7 @@ export class PufferPartyEngine {
     for (const p of this.state.players) p.typingText = '';
 
     this.lastTickMs = performance.now();
+    this.lastTimerEmit = this.lastTickMs;
     this._startFuseLoop();
     this.emitSnapshot();
     this._scheduleBotIfActive();
@@ -495,13 +539,20 @@ export class PufferPartyEngine {
       this.lastTickMs = now;
       this.fuseRemainingMs -= dt;
 
+      const ceilSec = Math.ceil(this.fuseRemainingMs / 1000);
+      if (this.state.settings.showTimer && ceilSec >= 1 && ceilSec <= 3 && ceilSec !== this.lastUrgentSec) {
+        this.lastUrgentSec = ceilSec;
+        this.emitEvent({ type: 'fuse_tick', sec: ceilSec });
+      }
+
       const prevDanger = this.lastDangerSent;
       const newDanger = this._updateFuseDanger();
       if (newDanger !== prevDanger) {
         this.lastDangerSent = newDanger;
         if (newDanger > 0) this.emitEvent({ type: 'puff', stage: newDanger });
+        this.lastTimerEmit = now;
         this.emitSnapshot();
-      } else if (this.state.settings.showTimer && now - this.lastTimerEmit >= 500) {
+      } else if (this.state.settings.showTimer && now - this.lastTimerEmit >= 250) {
         this.lastTimerEmit = now;
         this.emitSnapshot();
       }
@@ -509,7 +560,7 @@ export class PufferPartyEngine {
       if (this.fuseRemainingMs <= 0) {
         this._handlePop();
       }
-    }, 120);
+    }, 100);
   }
 
   _hostHandleTyping(playerId, text) {
@@ -588,7 +639,6 @@ export class PufferPartyEngine {
       return;
     }
 
-    // Accepted valid unused answer!
     this._clearBotTimers();
     this.usedIds.add(res.canonicalId);
     this.passesThisPrompt += 1;
@@ -606,18 +656,23 @@ export class PufferPartyEngine {
       player.bestTier = res.tier;
     }
 
-    // Extra-heart rarity meter progression
+    // Customizable rarity-points-per-extra-heart progression
     let gainedHeart = false;
-    player.meter += res.meterGain;
-    while (player.meter >= 100) {
-      if (player.hearts < MAX_HEARTS_CAP) {
-        player.hearts += 1;
-        gainedHeart = true;
-        player.meter -= 100;
-      } else {
-        player.meter = 100;
-        break;
+    const ptsGoal = this.state.settings.pointsPerHeart;
+    if (ptsGoal > 0) {
+      player.meter += res.points;
+      while (player.meter >= ptsGoal) {
+        if (player.hearts < MAX_HEARTS_CAP) {
+          player.hearts += 1;
+          gainedHeart = true;
+          player.meter -= ptsGoal;
+        } else {
+          player.meter = ptsGoal;
+          break;
+        }
       }
+    } else {
+      player.meter = 0;
     }
 
     this.state.lastAction = {
@@ -639,16 +694,17 @@ export class PufferPartyEngine {
       text: res.displayName
     });
 
-    // Apply Krillion shared fuse floor rule when passing!
-    const preset = FUSE_PRESETS[this.state.settings.fuseMode] || FUSE_PRESETS.classic;
-    const floorMs = preset.floor * 1000;
+    // Apply customizable minimum time to answer (turn floor) when passing
+    const floorMs = this.state.settings.turnTimeSec * 1000;
     if (this.fuseRemainingMs < floorMs) {
       this.fuseRemainingMs = floorMs;
+      this.fuseTotalMs = Math.max(this.fuseTotalMs, floorMs);
       this.lastDangerSent = -1;
+      this.lastUrgentSec = -1;
     }
     this._updateFuseDanger();
 
-    // Prompt Shift if >= 85% answers used or 20 passes on a single prompt so games never stall
+    // Prompt Shift if >= 85% answers used or 20 passes on one prompt
     const usedRatio = this.usedIds.size / Math.max(1, this.currentPromptObj.answers.length);
     if (usedRatio >= 0.85 || this.passesThisPrompt >= 20) {
       this._drawPrompt();
@@ -688,7 +744,6 @@ export class PufferPartyEngine {
 
     const answer = pickBotAnswer(this.currentPromptObj, this.usedIds);
     if (!answer) {
-      // Bot draws a blank and panic-types nonsense before fuse pops
       active.typingText = '...';
       this.botTimer = setTimeout(() => {
         if (this.state.phase === 'playing' && this.state.turnPlayerId === active.id) {
@@ -700,7 +755,7 @@ export class PufferPartyEngine {
     }
 
     const delay = getBotThinkDelayMs(this.fuseRemainingMs);
-    const typeStart = Math.max(350, delay - Math.min(1800, answer.length * 95));
+    const typeStart = Math.max(250, delay - Math.min(1800, answer.length * 85));
 
     let charIdx = 0;
     this.botTypeTimer = setTimeout(() => {
@@ -710,7 +765,7 @@ export class PufferPartyEngine {
         active.typingText = answer.slice(0, charIdx);
         this.emitSnapshot();
         if (charIdx < answer.length) {
-          this.botTypeTimer = setTimeout(step, 85 + Math.random() * 65);
+          this.botTypeTimer = setTimeout(step, 75 + Math.random() * 55);
         }
       };
       step();
@@ -739,6 +794,8 @@ export class PufferPartyEngine {
 
     const highlights = getRecapHighlights(this.currentPromptObj, this.usedIds);
     this.state.phase = 'recap';
+    this.state.fuseRemainingMs = 0;
+    this.state.fuseRemainingSec = 0;
     this.state.recap = {
       poppedId: victim?.id || null,
       poppedName: victim?.name || 'Unknown',
@@ -762,7 +819,6 @@ export class PufferPartyEngine {
       if (alive.length <= 1) {
         this._finishMatch(alive[0] || null);
       } else {
-        // Pick next player after the popped victim if still alive, else next alive
         const idx = this.state.players.findIndex(p => p.id === victim?.id);
         let next = alive[0];
         if (idx >= 0) {

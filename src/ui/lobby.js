@@ -1,4 +1,5 @@
 import { BUDDIES, renderBuddySvg } from '../data/buddies.js';
+import { ALL_PROMPTS, TOTAL_ANSWERS } from '../data/prompts.js';
 import { renderPufferStage } from './puffer.js';
 import { getBrowserRating } from '../game/engine.js';
 import { sanitizeRoomCode } from '../net/transport.js';
@@ -11,12 +12,13 @@ const TABLE_SIZES = [
 ];
 
 const PRACTICE_TABLES = [
-  { code: 'CREP', host: 'Overworld Duel',  pack: 'mobs',   max: 2, info: '1v1 · Mobs & Bosses' },
-  { code: 'BLCK', host: 'Builder Arena',   pack: 'blocks', max: 4, info: '4P · Blocks & Items' },
-  { code: 'ENDR', host: 'All Minecraft',   pack: 'all',    max: 6, info: '6P · Classic Mix' },
-  { code: 'DEEP', host: 'Deep Dark Swarm', pack: 'mobs',   max: 8, info: '8P · Mobs Rush' },
-  { code: 'REDX', host: 'Redstone Lab',    pack: 'tech',   max: 4, info: '4P · Magic & Tech' },
-  { code: 'OCEN', host: 'Biome Reef',      pack: 'world',  max: 6, info: '6P · Biomes & World' }
+  { code: 'CREP', host: 'Overworld Duel',  pack: 'mobs',       max: 2, info: '1v1 · Mobs & Bosses' },
+  { code: 'BLCK', host: 'Builder Arena',   pack: 'blocks',     max: 4, info: '4P · Blocks & Items' },
+  { code: 'ENDR', host: 'All Minecraft',   pack: 'all',        max: 6, info: '6P · Classic Mix' },
+  { code: 'REDX', host: 'Redstone Lab',    pack: 'tech',       max: 4, info: '4P · Magic & Tech' },
+  { code: 'CMND', host: 'Command Room',    pack: 'meta',       max: 6, info: '6P · Meta & Rules' },
+  { code: 'CHAL', host: 'Color Rush',      pack: 'challenges', max: 6, info: '6P · Challenges' },
+  { code: 'OCEN', host: 'Biome Reef',      pack: 'world',      max: 6, info: '6P · Biomes & World' }
 ];
 
 export function renderLobbyView(container, {
@@ -206,11 +208,11 @@ export function renderLobbyView(container, {
         <!-- CENTER COLUMN: Sleeping Minecraft Pufferfish -->
         <div class="pf-center-stage">
           ${renderPufferStage({ mode: 'sleep', size: 176 })}
-          <div class="pf-center-hint">40 minecraft packs · 1,220+ answers</div>
+          <div class="pf-center-hint">${ALL_PROMPTS.length} minecraft categories · ${TOTAL_ANSWERS.toLocaleString()}+ answers</div>
           <div class="pf-center-pills">
             <span class="meta-pill meta-pill--cyan">NO SIGN-UP</span>
             <span class="meta-pill">2–16 PLAYERS</span>
-            <span class="meta-pill">10–30S FUSE</span>
+            <span class="meta-pill">LIVE TIMER</span>
           </div>
         </div>
 
@@ -225,7 +227,7 @@ export function renderLobbyView(container, {
               ${renderRoomsHtml()}
             </div>
             <button class="btn-flat" id="btn-open-codex" style="width:100%; margin-top:10px;">
-              BROWSE ALL 40 CATEGORIES
+              BROWSE ALL ${ALL_PROMPTS.length} CATEGORIES
             </button>
           </section>
         </div>
