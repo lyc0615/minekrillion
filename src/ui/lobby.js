@@ -43,8 +43,8 @@ export function renderLobbyView(container, {
 
   const validateName = () => {
     const clean = (profile.name || '').trim();
-    if (!/^[a-zA-Z0-9 _-]{2,16}$/.test(clean)) {
-      nameError = '2 to 16 letters, numbers or spaces';
+    if (!clean || clean.length > 16 || /[<>]|[\u0000-\u001f\u007f]/.test(clean)) {
+      nameError = '1 to 16 characters (no < or >)';
       const errEl = container.querySelector('#name-err');
       if (errEl) errEl.textContent = nameError;
       container.querySelector('#player-name')?.focus();
@@ -194,7 +194,7 @@ export function renderLobbyView(container, {
               <input
                 id="join-code-input"
                 class="ds-input ds-input--code"
-                maxlength="4"
+                maxlength="120"
                 placeholder="ATOM"
                 value="${inviteCode ? escapeHtml(inviteCode) : ''}"
                 aria-label="4-letter room code"

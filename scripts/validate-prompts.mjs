@@ -2,7 +2,6 @@ import { ALL_PROMPTS, PACKS, PROMPT_MAP, TOTAL_ANSWERS } from '../src/data/promp
 import { getSuggestions, matchAnswer, normalizeAnswer } from '../src/game/matcher.js';
 
 let errors = 0;
-let warnings = 0;
 let totalAnswers = 0;
 const validTiers = new Set(['plankton', 'tooclever', 'schooler', 'rare', 'deepcut', 'krillion']);
 const validPacks = new Set(PACKS.map(p => p.id).filter(id => id !== 'all'));
@@ -18,13 +17,13 @@ function assert(cond, msg) {
 }
 
 console.log(`Validating ${ALL_PROMPTS.length} General Science / IAL Unit 1 categories...`);
-assert(ALL_PROMPTS.length >= 60, `Expected >= 60 categories, got ${ALL_PROMPTS.length}`);
+assert(ALL_PROMPTS.length >= 90, `Expected >= 90 categories, got ${ALL_PROMPTS.length}`);
 
 for (const p of ALL_PROMPTS) {
   assert(!promptIds.has(p.id), `Duplicate prompt id: ${p.id}`);
   promptIds.add(p.id);
   assert(validPacks.has(p.pack), `Invalid pack "${p.pack}" on ${p.id}`);
-  assert(p.answers.length >= 18, `Prompt "${p.id}" has only ${p.answers.length} answers (min 18)`);
+  assert(p.answers.length >= 20, `Prompt "${p.id}" has only ${p.answers.length} answers (min 20)`);
   totalAnswers += p.answers.length;
 
   const seenCanonical = new Set();
@@ -44,8 +43,7 @@ for (const p of ALL_PROMPTS) {
     for (const form of [ans.name, ...(ans.aliases || [])]) {
       const n = normalizeAnswer(form);
       if (seenNormalized.has(n) && seenNormalized.get(n) !== ans.name) {
-        console.warn(`! Alias overlap in ${p.id}: "${form}" maps to both "${seenNormalized.get(n)}" and "${ans.name}"`);
-        warnings++;
+        fail(`Alias overlap in ${p.id}: "${form}" maps to both "${seenNormalized.get(n)}" and "${ans.name}"`);
       } else {
         seenNormalized.set(n, ans.name);
       }
@@ -58,10 +56,22 @@ for (const p of ALL_PROMPTS) {
 }
 
 assert(totalAnswers === TOTAL_ANSWERS, `TOTAL_ANSWERS mismatch: ${TOTAL_ANSWERS} vs ${totalAnswers}`);
+assert(TOTAL_ANSWERS >= 4500, `Expected >= 4500 total answers, got ${TOTAL_ANSWERS}`);
+
+// Exhaustive closed-set size assertions
+assert(PROMPT_MAP['periodic-elements-common']?.answers.length === 118,
+  `Expected exact 118 elements, got ${PROMPT_MAP['periodic-elements-common']?.answers.length}`);
+assert(PROMPT_MAP['elements-in-first-20']?.answers.length === 20,
+  `Expected exact 20 first elements, got ${PROMPT_MAP['elements-in-first-20']?.answers.length}`);
+assert(PROMPT_MAP['metric-si-prefixes']?.answers.length === 24,
+  `Expected exact 24 official SI prefixes, got ${PROMPT_MAP['metric-si-prefixes']?.answers.length}`);
+assert(PROMPT_MAP['metals-periodic-table']?.answers.length >= 90,
+  `Expected >= 90 metallic elements, got ${PROMPT_MAP['metals-periodic-table']?.answers.length}`);
+assert(PROMPT_MAP['elements-ending-in-um']?.answers.length === 83,
+  `Expected exact 83 elements ending in -um, got ${PROMPT_MAP['elements-ending-in-um']?.answers.length}`);
 
 // Core matcher unit assertions for General Science / IAL Unit 1
 const vectors = PROMPT_MAP['vector-quantities'];
-const scalars = PROMPT_MAP['scalar-quantities'];
 const materials = PROMPT_MAP['materials-properties-ial'];
 const laws = PROMPT_MAP['physics-laws-principles'];
 const units = PROMPT_MAP['si-units'];
@@ -84,6 +94,10 @@ assert(matchAnswer(materials, 'Young Modulus').matched, 'Exact match failed: You
 assert(matchAnswer(heart, 'Haemoglobin').displayName === 'Hemoglobin', 'UK spelling failed: Haemoglobin');
 assert(matchAnswer(elements, 'aluminium').displayName === 'Aluminum', 'UK spelling failed: aluminium');
 assert(matchAnswer(elements, 'sulphur').displayName === 'Sulfur', 'UK spelling failed: sulphur');
+assert(matchAnswer(elements, 'Rutherfordium').tier === 'krillion', 'Element lookup failed: Rutherfordium');
+assert(matchAnswer(elements, 'Beryllium').matched, 'Element lookup failed: Beryllium');
+assert(matchAnswer(elements, 'Tungsten').matched, 'Element lookup failed: Tungsten');
+assert(matchAnswer(elements, 'wolfram').displayName === 'Tungsten', 'Element alias failed: wolfram -> Tungsten');
 assert(matchAnswer(units, 'metre').displayName === 'Meter', 'UK spelling failed: metre');
 assert(matchAnswer(atomic, 'ionisation energy').displayName === 'Ionization Energy', 'UK spelling failed: ionisation energy');
 assert(matchAnswer(laws, "Hooke's Law").displayName === 'Hooke Law', 'Apostrophe/alias failed: Hooke\'s Law');
@@ -97,6 +111,12 @@ assert(matchAnswer(respiration, 'alveolus').displayName === 'Alveoli', 'Scientif
 assert(matchAnswer(microbes, 'bacteria').displayName === 'Bacterium', 'Scientific plural failed: bacteria');
 assert(matchAnswer(organelles, 'nuclei').displayName === 'Nucleus', 'Scientific plural failed: nuclei');
 assert(matchAnswer(bioMol, 'haemoglobin').displayName === 'Hemoglobin', 'UK spelling in bioMol failed: haemoglobin');
+
+// Spot-check newly added categories
+assert(matchAnswer(PROMPT_MAP['graphs-in-physics'], 'v-t graph').displayName === 'Velocity-Time Graph', 'New physics category check failed');
+assert(matchAnswer(PROMPT_MAP['ions-polyatomic-ial'], 'sulphate').displayName === 'Sulfate Ion', 'New chemistry category check failed');
+assert(matchAnswer(PROMPT_MAP['human-bones-muscles'], 'vertebrae').displayName === 'Vertebra', 'New biology category plural check failed');
+assert(matchAnswer(PROMPT_MAP['elements-ending-in-um'], 'Platinum').matched, 'New challenges category check failed');
 
 // 2. Non-auto-entered hints (must NOT match directly, must suggest expected canonical answer without leaking tier/points)
 const hintCases = [
@@ -135,7 +155,7 @@ const gravRes = matchAnswer(forces, 'gravty', { fuzzyMode: 'lenient' });
 assert(!gravRes.matched && gravRes.reason === 'suggest' && gravRes.suggestions?.[0]?.displayName === 'Gravity',
   `Expected Gravity hint for gravty, got ${JSON.stringify(gravRes)}`);
 
-// 3. excludeIds handling (filters used answers & returns used_suggest when only a used answer matches)
+// 3. excludeIds handling
 const velIdx = vectors.answers.findIndex(x => x.name === 'Velocity');
 const velId = `${vectors.id}:${velIdx}`;
 const usedRes = matchAnswer(vectors, 'velocty', { fuzzyMode: 'lenient', excludeIds: new Set([velId]) });
@@ -163,9 +183,9 @@ assert(!matchAnswer(transport, 'osmosi', { fuzzyMode: 'strict' }).matched, 'osmo
 assert(!matchAnswer(PROMPT_MAP['science-branches'], 'physic', { fuzzyMode: 'strict' }).matched, 'physic must not direct-match Physics');
 
 if (errors > 0) {
-  console.error(`\nValidation FAILED with ${errors} error(s) and ${warnings} warning(s).`);
+  console.error(`\nValidation FAILED with ${errors} error(s).`);
   process.exit(1);
 }
 
-console.log(`✓ All ${ALL_PROMPTS.length} categories valid (${totalAnswers} total entries across ${validPacks.size} packs, ${warnings} alias warnings).`);
-console.log('✓ All Science & IAL Unit 1 direct-match and non-auto-entered hint assertions passed.');
+console.log(`✓ All ${ALL_PROMPTS.length} categories valid (${totalAnswers} total entries across ${validPacks.size} packs, 0 alias overlaps).`);
+console.log('✓ All closed-set counts, Science & IAL Unit 1 direct-match, and hint assertions passed.');

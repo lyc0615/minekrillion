@@ -185,6 +185,12 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     const heartSummary = s.pointsPerHeart > 0
       ? `+1 ♥ every ${s.pointsPerHeart} pts (max ${MAX_HEARTS_CAP})`
       : 'Extra hearts OFF';
+    const showRetry = status.state === 'offline';
+    const guestStatusMsg = status.state === 'offline'
+      ? (status.detail || 'Disconnected from host — tap Retry.')
+      : state.players.length === 0
+        ? (status.detail || `Connecting to room ${state.code}…`)
+        : 'Waiting for host to start the round…';
 
     container.innerHTML = `
       <main class="room-shell">
@@ -197,6 +203,7 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
             <button class="btn-flat" id="btn-copy-code">COPY CODE</button>
             <button class="ds-dive-btn ds-dive-btn--cyan" id="btn-copy-link" style="font-size:17px; padding:6px 12px;">COPY INVITE LINK</button>
             <span class="status-badge status-badge--${status.state}">${escapeHtml(statusLabel)}</span>
+            ${showRetry ? `<button class="btn-flat btn-flat--active" id="btn-retry-conn">↻ RETRY</button>` : ''}
           </div>
           <button class="btn-flat" id="btn-leave-room">← LEAVE</button>
         </div>
@@ -233,8 +240,9 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
                   </button>
                 </div>
               ` : `
-                <div class="pf-caption" style="margin-top:14px; font-size:18px;">
-                  Waiting for host to start the round…
+                <div class="pf-caption" style="margin-top:14px; font-size:18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                  <span>${escapeHtml(guestStatusMsg)}</span>
+                  ${showRetry ? `<button class="ds-dive-btn ds-dive-btn--cyan" id="btn-retry-conn-panel" style="font-size:16px; padding:6px 14px;">↻ RETRY</button>` : ''}
                 </div>
               `}
             </section>
@@ -338,6 +346,10 @@ export function createRoomView(container, { engine, localPlayerId, onLeave, onTo
     container.querySelector('#btn-copy-code').onclick = () => copyText(state.code, 'Code');
     container.querySelector('#btn-copy-link').onclick = () => copyText(makeInviteUrl(state.code), 'Invite link');
     container.querySelector('#btn-leave-room').onclick = onLeave;
+    const retryTop = container.querySelector('#btn-retry-conn');
+    if (retryTop) retryTop.onclick = () => engine.retryConnection();
+    const retryPanel = container.querySelector('#btn-retry-conn-panel');
+    if (retryPanel) retryPanel.onclick = () => engine.retryConnection();
 
     if (isHost) {
       container.querySelector('#btn-add-bot').onclick = () => engine.addBot();

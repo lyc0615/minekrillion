@@ -2,13 +2,13 @@
   "name": "minekrillion",
   "private": true,
   "version": "1.0.0",
-  "description": "Minecraft-themed Krillion Puffer Party multiplayer game, hostable on GitHub Pages",
+  "description": "SciKrillion — General Science & IAL Unit 1 Puffer Party multiplayer game, hostable on GitHub Pages",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 8080 --host 127.0.0.1",
-    "validate": "node scripts/validate-prompts.mjs"
+    "validate": "node scripts/validate-prompts.mjs && node scripts/validate-transport.mjs"
   },
   "dependencies": {
     "@fontsource/vt323": "^5.3.1",

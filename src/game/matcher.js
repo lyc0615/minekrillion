@@ -50,7 +50,30 @@ const SPELLING_EQUIV = {
   haemolysis: 'hemolysis',
   leucocyte: 'leukocyte',
   mould: 'mold',
-  purkyne: 'purkinje'
+  purkyne: 'purkinje',
+  anaemia: 'anemia',
+  leukaemia: 'leukemia',
+  diarrhoea: 'diarrhea',
+  faeces: 'feces',
+  neurone: 'neuron',
+  neurones: 'neurons',
+  sulphite: 'sulfite',
+  sulphurous: 'sulfurous',
+  decolourise: 'decolorize',
+  homogenise: 'homogenize',
+  pasteurisation: 'pasteurization',
+  fertilisation: 'fertilization',
+  specialisation: 'specialization',
+  immunisation: 'immunization',
+  sterilisation: 'sterilization',
+  fossilisation: 'fossilization',
+  photosynthesise: 'photosynthesize',
+  repolarisation: 'repolarization',
+  depolarisation: 'depolarization',
+  characterise: 'characterize',
+  organelle: 'organelle',
+  vapourise: 'vaporize',
+  defence: 'defense'
 };
 
 // Common science shorthand / typo tokens used ONLY to generate "Did you mean?" hints
@@ -121,7 +144,16 @@ const IRREGULAR_SINGULAR = {
   ovaries: 'ovary',
   testes: 'testis',
   pili: 'pilus',
-  mycorrhizae: 'mycorrhiza'
+  mycorrhizae: 'mycorrhiza',
+  vertebrae: 'vertebra',
+  phalanges: 'phalanx',
+  ganglia: 'ganglion',
+  stimuli: 'stimulus',
+  taxa: 'taxon',
+  protozoa: 'protozoan',
+  crania: 'cranium',
+  scapulae: 'scapula',
+  clavicles: 'clavicle'
 };
 
 export function normalizeAnswer(str) {

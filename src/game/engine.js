@@ -43,6 +43,8 @@ export class PufferPartyEngine {
     this.botTypeTimer = null;
     this.recapTimer = null;
     this.countdownTimer = null;
+    this.joinRetryTimer = null;
+    this.joinRetriesLeft = 0;
     this.promptDeck = [];
     this.currentPromptObj = null;
     this.usedIds = new Set();
@@ -222,12 +224,42 @@ export class PufferPartyEngine {
     if (this.isHost) this._syncDirectory();
   }
 
+  _clearJoinRetry() {
+    if (this.joinRetryTimer) {
+      clearInterval(this.joinRetryTimer);
+      this.joinRetryTimer = null;
+    }
+    this.joinRetriesLeft = 0;
+  }
+
+  retryConnection() {
+    if (this.isHost) {
+      this.transport.reconnectHost?.();
+    } else {
+      this._clearJoinRetry();
+      this.transport.connectGuest?.(false);
+    }
+  }
+
   handlePeerJoin(peerId) {
     if (!this.isHost) {
-      this.transport.sendToHost({
-        type: 'join',
-        player: this.localPlayer
-      });
+      const sendJoin = () => {
+        this.transport.sendToHost({
+          type: 'join',
+          player: this.localPlayer
+        });
+      };
+      sendJoin();
+      this._clearJoinRetry();
+      this.joinRetriesLeft = 4;
+      this.joinRetryTimer = setInterval(() => {
+        if (this.joinRetriesLeft <= 0) {
+          this._clearJoinRetry();
+          return;
+        }
+        this.joinRetriesLeft -= 1;
+        sendJoin();
+      }, 1500);
     } else {
       void peerId;
     }
@@ -235,6 +267,7 @@ export class PufferPartyEngine {
 
   handlePeerLeave(peerId) {
     if (!this.isHost) {
+      this._clearJoinRetry();
       this.emitEvent({ type: 'toast', text: 'Disconnected from room host.' }, false);
       return;
     }
@@ -268,11 +301,19 @@ export class PufferPartyEngine {
 
     if (!this.isHost) {
       if (msg.type === 'state') {
+        this._clearJoinRetry();
         this.state = { ...msg.state, hostStatus: this.state.hostStatus };
+        this.onState(JSON.parse(JSON.stringify(this.state)));
+      } else if (msg.type === 'join_rejected') {
+        this._clearJoinRetry();
+        const reason = msg.reason || 'Unable to join room.';
+        this.state.hostStatus = { state: 'offline', detail: reason, code: this.transport.code };
+        this.emitEvent({ type: 'toast', text: reason }, false);
         this.onState(JSON.parse(JSON.stringify(this.state)));
       } else if (msg.type === 'event') {
         this.onEvent(msg.event);
       } else if (msg.type === 'kicked') {
+        this._clearJoinRetry();
         this.emitEvent({ type: 'kicked' }, false);
       }
       return;
@@ -282,27 +323,25 @@ export class PufferPartyEngine {
       case 'join': {
         const gp = msg.player;
         if (!gp?.id) return;
+        this.transport.rebindPeerId?.(fromPeerId, gp.id);
+        const safeName = String(gp.name || 'Scientist')
+          .replace(/[<>]|[\u0000-\u001f\u007f]/g, '')
+          .trim()
+          .slice(0, 16) || 'Scientist';
+
         const existing = this.state.players.find(p => p.id === gp.id);
         if (existing) {
           existing.connected = true;
-          this.transport.sendToPeer(fromPeerId, { type: 'state', state: this.state });
+          existing.name = safeName;
+          existing.buddy = gp.buddy || existing.buddy || 'atom';
+          this.transport.sendToPeer(gp.id, { type: 'state', state: this.state });
           this.emitSnapshot();
           return;
         }
         if (this.state.players.length >= this.state.settings.maxPlayers) {
-          this.transport.sendToPeer(fromPeerId, { type: 'event', event: { type: 'toast', text: 'Room is full!' } });
+          this.transport.sendToPeer(gp.id, { type: 'join_rejected', reason: 'Room is full!' });
           return;
         }
-        if (fromPeerId !== gp.id && this.transport.conns.has(fromPeerId)) {
-          const c = this.transport.conns.get(fromPeerId);
-          this.transport.conns.delete(fromPeerId);
-          this.transport.conns.set(gp.id, c);
-        }
-        if (fromPeerId !== gp.id && this.transport.bcPeers.has(fromPeerId)) {
-          this.transport.bcPeers.delete(fromPeerId);
-          this.transport.bcPeers.add(gp.id);
-        }
-        const safeName = String(gp.name || 'Diver').replace(/[^\w\s-]/g, '').trim().slice(0, 16) || 'Diver';
         const rec = this._makePlayerRecord({
           id: gp.id,
           name: safeName,
@@ -310,12 +349,20 @@ export class PufferPartyEngine {
           isHost: false,
           isBot: false
         });
-        if (this.state.phase !== 'lobby') {
+        const joinedMidRound = this.state.phase !== 'lobby';
+        if (joinedMidRound) {
           rec.eliminated = true;
           rec.hearts = 0;
         }
         this.state.players.push(rec);
         this._addSystemChat(`${safeName} swam in!`);
+        this.transport.sendToPeer(gp.id, { type: 'state', state: this.state });
+        if (joinedMidRound) {
+          this.transport.sendToPeer(gp.id, {
+            type: 'event',
+            event: { type: 'toast', text: 'Joined mid-round — you will play next match!' }
+          });
+        }
         this.emitSnapshot();
         break;
       }
@@ -555,7 +602,7 @@ export class PufferPartyEngine {
         if (newDanger > 0) this.emitEvent({ type: 'puff', stage: newDanger });
         this.lastTimerEmit = now;
         this.emitSnapshot();
-      } else if (this.state.settings.showTimer && now - this.lastTimerEmit >= 250) {
+      } else if (this.state.settings.showTimer && now - this.lastTimerEmit >= 1000) {
         this.lastTimerEmit = now;
         this.emitSnapshot();
       }
@@ -893,6 +940,7 @@ export class PufferPartyEngine {
   }
 
   destroy() {
+    this._clearJoinRetry();
     this._clearTimers();
   }
 }
